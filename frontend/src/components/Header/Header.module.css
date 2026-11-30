@@ -1,74 +1,103 @@
 /* CSS Modules: class names here are local to Header (Vite renames them to
    something unique), so .logo here never clashes with .logo elsewhere. */
 
+/* Transparent header: the purple page background shows through. */
 .header {
-  position: sticky; /* stays on top while scrolling */
-  top: 0;
-  z-index: 10;
-  background: var(--color-header);
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.3);
+  background: transparent;
 }
 
-.inner {
+/* ---------- Row 1 ---------- */
+.top {
   display: flex;
   align-items: center;
-  gap: var(--space-5);
-  height: var(--header-height);
+  gap: var(--space-6);
+  padding-top: var(--space-5);
+  padding-bottom: var(--space-5);
 }
 
 .logo {
-  font-size: var(--font-size-xl);
-  font-weight: var(--font-weight-bold);
-  letter-spacing: -1px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 40px;
+  font-weight: var(--font-weight-black);
+  line-height: 48px;
+  letter-spacing: -1.5px;
+}
+
+/* Original mark: a leaf/blob shape with a warm-to-cool gradient. */
+.logoMark {
+  width: 40px;
+  height: 40px;
+  border-radius: 60% 40% 55% 45% / 55% 45% 55% 45%;
+  background: conic-gradient(from 200deg, #fad318, #ff5f6d, #d32252, #63e3c2, #23c299, #fad318);
+  transform: rotate(-20deg);
 }
 
 .search {
   flex: 1;
   display: flex;
-  max-width: 640px;
-  background: var(--color-surface-input);
-  border-radius: var(--radius-sm);
-  overflow: hidden;
-}
-
-.search input {
-  flex: 1;
-  min-width: 0;
-  padding: var(--space-3) var(--space-4);
-  border: none;
+  align-items: center;
+  max-width: 830px;
+  height: 56px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 0;
   background: transparent;
-  outline: none;
-}
-
-.search input::placeholder {
-  color: var(--color-text-muted);
 }
 
 .search button {
   display: flex;
   align-items: center;
-  padding: 0 var(--space-4);
+  height: 100%;
+  padding: 0 var(--space-3) 0 var(--space-5);
   border: none;
-  background: var(--color-accent);
-  color: var(--color-accent-text);
+  background: none;
+  color: var(--color-text);
+}
+
+.search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0 var(--space-4) 0 0;
+  border: none;
+  background: transparent;
+  outline: none;
+  font-size: var(--font-size-search);
+  font-weight: var(--font-weight-black);
+}
+
+.search input::placeholder {
+  color: var(--color-text-secondary);
+}
+
+.search:focus-within {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -1px;
 }
 
 .actions {
   display: flex;
   align-items: center;
-  gap: var(--space-5);
+  gap: var(--space-4);
   margin-left: auto;
 }
 
-.cart {
+/* 44x56 hit area, no background, like Eneba's icon buttons. */
+.iconButton {
   position: relative;
   display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 56px;
+  transition: color 0.25s;
 }
 
 .badge {
   position: absolute;
-  top: -6px;
-  right: -10px;
+  top: 6px;
+  right: -2px;
   min-width: 20px;
   height: 20px;
   padding: 0 5px;
@@ -76,31 +105,90 @@
   background: var(--color-accent);
   color: var(--color-accent-text);
   font-size: var(--font-size-xs);
-  font-weight: var(--font-weight-bold);
+  font-weight: var(--font-weight-black);
   line-height: 20px;
   text-align: center;
 }
 
-.login {
-  font-weight: var(--font-weight-bold);
+.auth {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  white-space: nowrap;
 }
 
-.login:hover,
-.cart:hover {
+.auth a,
+.iconButton {
+  transition: color 0.25s;
+}
+
+.auth a:hover,
+.iconButton:hover {
   color: var(--color-accent);
 }
 
-/* Phones: search goes on its own row under logo + icons. */
-@media (max-width: 640px) {
-  .inner {
+/* ---------- Row 2: category strip ---------- */
+.navBar {
+  background: var(--color-nav);
+}
+
+.navInner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 50px;
+  overflow-x: auto; /* phones: swipe sideways instead of wrapping */
+  scrollbar-width: none;
+}
+
+.navLink {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 10px;
+  color: var(--color-text-secondary);
+  font-weight: var(--font-weight-semibold);
+  white-space: nowrap;
+  transition: color 0.25s;
+}
+
+.navLink:hover {
+  color: var(--color-text);
+}
+
+.promo {
+  margin-left: var(--space-2);
+  padding: 5px 15px;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: var(--radius-pill);
+  background: var(--gradient-promo);
+  font-weight: var(--font-weight-black);
+  white-space: nowrap;
+}
+
+/* Phones/tablets: search goes on its own row under logo + icons. */
+@media (max-width: 860px) {
+  .top {
     flex-wrap: wrap;
-    height: auto;
+    gap: var(--space-3);
     padding-top: var(--space-3);
     padding-bottom: var(--space-3);
-    gap: var(--space-3);
+  }
+  .logo {
+    font-size: 30px;
+  }
+  .logoMark {
+    width: 30px;
+    height: 30px;
   }
   .search {
     order: 3;
     flex-basis: 100%;
+    height: 48px;
+  }
+  .search input {
+    font-size: var(--font-size-md);
   }
 }

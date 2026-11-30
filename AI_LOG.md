@@ -150,3 +150,27 @@ The folder exists only in the latest pushed commit (`d0bc297`, verified on `orig
 - **Lint:** oxlint warned about `setState` inside `useEffect` (5×). Refactored: forms re-mount with a `key` instead of syncing state in effects; data fetching stores `{query, data/error}` and derives `loading`. Lint now clean.
 - **Tested end-to-end** (local Postgres + Go API + Vite + headless Chromium): redirect, 24 results/20 per page, filters → URL, reload keeps filters, Clear all, pagination, typo search from header, sold-out offer grayed + disabled, add to cart + header badge, cart quantity/remove, localStorage survives reload, 404s, no JS errors, no horizontal scroll on a phone. Image fallback verified (Steam CDN blocked in the sandbox → all placeholders).
 - **Bugs found via screenshots and fixed:** (1) page titles stuck to the header because `global.css` was imported after the component CSS and its `.container` padding overrode the pages' padding-top → import `global.css` first; (2) on phones the filter panel filled the whole first screen → collapsible "Show/Hide" on small screens.
+
+### Follow-up prompt (me): Eneba styling pass
+
+> Shared 5 screenshots of eneba.com (header, hero, product cards, eGift cards, product page) plus the assignment's feature list, and a detailed design reference written by another agent from those screenshots: colors (`#4618AC` page, `#1F0A4D` cards, `#5825CC` offer panel, `#FAD318` yellow with black text, `#84E916` discount, `#23C299` region), Metropolis font (400/600/800), square corners, no shadows, 1200px container, 20px gaps, exact font sizes/weights, two-row header, 5:7 portrait product cards, 3-column product page with an offer panel, footer.
+>
+> Rules: update design tokens; markup changes only in Header, ProductCard, ProductPage layout and Filters, only for styling; no new libraries; original "eneba" wordmark (not their logo); Steam portrait covers in seed.sql, portrait placeholders for gift cards. Skip cashback, countdown, popups, express pay, ratings, and anything else outside the PDF scope. Show a short plan first and wait for OK.
+
+### AI plan → my answers
+
+The AI proposed an 8-point plan (tokens + self-hosted font, header, card, product page, filters, CSS-only elsewhere, seed images, verification) and asked two questions.
+Me: plan OK; copy the three font files; Register → /login until auth is OK; **a simple static Footer in App.tsx is allowed**; skip the wishlist heart in the header for now.
+
+### What the AI did
+
+- **Font:** copied `metropolis-400/600/800.woff2` (+ LICENSE, public-domain Unlicense) from the `@fontsource/metropolis` npm tarball into `frontend/public/fonts/` — not installed as a dependency. `@font-face` with `font-display: swap`; fallback Arial/Helvetica.
+- **`global.css` rewritten:** all reference colors as tokens, named font sizes (10/12/14/15/16/19/22/26/30/32), weights 400/600/700/800, 20px layout gap, radius tokens only for the pill (5px) and tags (2px), 1200px container, 35px button height. Square yellow `.btn-primary` (black 15/800 text) and white-outline `.btn-secondary`. `#root` is a flex column so the footer stays at the bottom.
+- **Header:** two rows. Row 1: original logo (CSS conic-gradient blob + extra-bold "eneba" text), transparent search with 1px white border and the magnifier on the left (19px/800 placeholder), outline cart icon with badge, "Log in | Register" (both → /login). Row 2: darker strip with links into existing store filters (Store, Games, DLC, Gift Cards, Steam, Xbox, PlayStation) and a gradient "Best deals" pill (→ sort by price). Header is no longer sticky (Eneba's isn't).
+- **ProductCard:** 5:7 portrait cover, dark platform strip at the bottom of the image, name 12/800 (2 lines), green uppercase region, "From ~~old~~ -X%" row, 22/800 price. Wishlist count removed from cards (still on product page).
+- **ProductPage layout:** breadcrumbs; 3 columns — cover | title + ribbon-shaped wishlist counter + feature rows (region, platform "Activate/redeem on…", "Digital key · Instant delivery") + publisher/date/genres | `#5825CC` panel with "FEATURED OFFER" (cheapest in-stock offer), 32/800 price, "Sold by", yellow Add to cart, yellow "+N offers from €X" jump link to the full offers list. The add-to-cart code was moved into a small `AddToCartButton` so the panel and the offer rows share it (same behavior as before).
+- **Filters:** CSS only (dark square panel, uppercase labels, yellow radios, square inputs); logic unchanged.
+- **CSS-only:** ProductImage 5:7 + placeholder, Pagination (yellow active page), Cart page (portrait thumbnails, summary uses the offer-panel purple), Message page.
+- **Footer (new, static):** Shop / Platforms / Account link columns to existing routes + a "not affiliated with Eneba" note.
+- **Seed:** game images → `library_600x900.jpg` (Steam portrait, 2:3, cropped to 5:7 by `object-fit: cover`); gift cards → placehold.co 600×840. Needs `go run ./cmd/seed` + `go run ./cmd/checkimages` locally.
+- **Verified:** build + lint clean; same end-to-end browser test as before (filters/URL, reload, pagination, typo search, sold-out offer, cart/localStorage, 404s, phone width) plus featured panel content, Metropolis 800 actually loaded, body color `#4618AC`, footer present. Fixed one issue seen in screenshots: footer divider was wider than the columns.

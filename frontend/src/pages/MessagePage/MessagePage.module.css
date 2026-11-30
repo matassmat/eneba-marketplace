@@ -6,5 +6,10 @@
 
 .page p {
   margin: var(--space-4) 0 var(--space-5);
-  color: var(--color-text-muted);
+  color: var(--color-text-secondary);
+}
+
+.page h1 {
+  font-size: var(--font-size-h2);
+  font-weight: var(--font-weight-bold);
 }

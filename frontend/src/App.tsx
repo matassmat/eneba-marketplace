@@ -1,6 +1,7 @@
-// The layout (header on every page) and the list of routes: which URL shows which page.
+// The layout (header + footer on every page) and the list of routes: which URL shows which page.
 import { Navigate, Route, Routes } from 'react-router'
 import Header from './components/Header/Header.tsx'
+import Footer from './components/Footer/Footer.tsx'
 import StorePage from './pages/StorePage/StorePage.tsx'
 import ProductPage from './pages/ProductPage/ProductPage.tsx'
 import CartPage from './pages/CartPage/CartPage.tsx'
@@ -21,6 +22,7 @@ export default function App() {
           <Route path="*" element={<MessagePage title="Page not found" text="This page doesn't exist." />} />
         </Routes>
       </main>
+      <Footer />
     </>
   )
 }

@@ -1,5 +1,5 @@
-// One product tile in the store grid: image on top, then name, platform/region,
-// and the lowest price ("From"), with the discount vs. the original price.
+// One product tile in the store grid (Eneba style): portrait cover with a
+// platform strip, then name, region tag, "From <old price> -X%" and the big price.
 import { Link } from 'react-router'
 import type { ProductSummary } from '../../api/types.ts'
 import { discountPercent, formatPrice } from '../../utils/format.ts'
@@ -12,32 +12,32 @@ export default function ProductCard({ product }: { product: ProductSummary }) {
 
   return (
     <Link to={`/product/${product.slug}`} className={styles.card}>
-      <ProductImage src={product.image_url} name={product.name} />
+      <div className={styles.imageWrap}>
+        <ProductImage src={product.image_url} name={product.name} />
+        {/* Dark strip over the bottom of the image with the platform. */}
+        <span className={styles.platform}>{product.platform}</span>
+      </div>
 
-      <div className={styles.body}>
+      <div className={styles.info}>
         <h3 className={styles.name}>{product.name}</h3>
-        <p className={styles.meta}>
-          {product.platform} · {product.region}
-        </p>
+        <span className={styles.region}>{product.region}</span>
 
-        <div className={styles.priceBlock}>
-          {price === null ? (
-            <span className={styles.soldOut}>Sold out</span>
-          ) : (
-            <>
-              <span className={styles.from}>From</span>
-              <div className={styles.priceRow}>
-                <span className={styles.price}>{formatPrice(price)}</span>
-                {discount > 0 && <span className={styles.discount}>-{discount}%</span>}
-              </div>
+        {price === null ? (
+          <span className={styles.soldOut}>Sold out</span>
+        ) : (
+          <div className={styles.priceBlock}>
+            <div className={styles.priceMeta}>
+              From
               {discount > 0 && (
-                <span className={styles.original}>{formatPrice(product.original_price_cents)}</span>
+                <>
+                  <s>{formatPrice(product.original_price_cents)}</s>
+                  <span className={styles.discount}>-{discount}%</span>
+                </>
               )}
-            </>
-          )}
-        </div>
-
-        <p className={styles.wishlist}>♥ {product.wishlist_count}</p>
+            </div>
+            <span className={styles.price}>{formatPrice(price)}</span>
+          </div>
+        )}
       </div>
     </Link>
   )

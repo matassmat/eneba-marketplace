@@ -1,57 +1,98 @@
 /*
   global.css: design tokens (CSS variables) + base styles for the whole app.
+  Values follow the Eneba design reference: saturated purple page, white text,
+  yellow for actions, square corners, bold type, no shadows (depth comes from
+  darker purple panels and thin 1px borders).
   Components use these variables in their *.module.css files, so the look
   can be changed in ONE place.
 */
 
+/* ---------- Font: Metropolis (public domain), self-hosted in /public/fonts ---------- */
+/* font-display: swap = show text in the fallback font until Metropolis has loaded. */
+@font-face {
+  font-family: 'Metropolis';
+  src: url('/fonts/metropolis-400.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Metropolis';
+  src: url('/fonts/metropolis-600.woff2') format('woff2');
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Metropolis';
+  src: url('/fonts/metropolis-800.woff2') format('woff2');
+  font-weight: 800;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
-  /* ---------- Colors (Eneba-like: dark purple + yellow) ---------- */
-  --color-bg: #1c0b45;            /* page background */
-  --color-bg-gradient: linear-gradient(180deg, #2a0f6b 0%, #1c0b45 420px);
-  --color-header: #4618ac;        /* top bar */
-  --color-surface: #2b1462;       /* cards, panels */
-  --color-surface-hover: #361a7a;
-  --color-surface-input: #12062e; /* search field, inputs */
-  --color-border: rgba(255, 255, 255, 0.12);
+  /* ---------- Colors ---------- */
+  --color-bg: #4618ac; /* page background, same on every page */
+  --color-nav: rgba(0, 0, 0, 0.25); /* category strip under the header */
+  --color-card: #1f0a4d; /* product cards, filter panel, list rows */
+  --color-card-hover: #2a1163;
+  --color-panel: #5825cc; /* product page offer panel */
+  --color-footer: rgba(0, 0, 0, 0.7);
+  --color-overlay: rgba(0, 0, 0, 0.55); /* platform strip on card images */
 
-  --color-text: #ffffff;
-  --color-text-muted: #b6a6e0;
+  --color-text: #ffffff; /* main text, headings, prices */
+  --color-text-secondary: #dcd8e6; /* nav links, footer links */
+  --color-text-muted: #b3aac9; /* "From", old price */
+  --color-text-faint: rgba(255, 255, 255, 0.7); /* breadcrumbs, labels */
 
-  --color-accent: #ffd200;        /* yellow buttons */
-  --color-accent-hover: #ffe04d;
-  --color-accent-text: #1c0b45;   /* dark text on yellow */
+  --color-border: rgba(255, 255, 255, 0.15); /* thin dividers */
+  --color-border-strong: #ffffff; /* search field, outline buttons */
 
-  --color-discount: #29d17c;      /* "-40%" badge */
-  --color-danger: #ff5f73;
+  --color-accent: #fad318; /* PRIMARY yellow: buttons, links, labels */
+  --color-accent-hover: #ffe24d;
+  --color-accent-text: #000000; /* text on yellow */
+
+  --color-discount: #84e916; /* lime "-67%" */
+  --color-region: #23c299; /* green "GLOBAL", "Instant delivery" */
+  --color-danger: #eb002e;
+
+  --gradient-promo: linear-gradient(90deg, #d32252 0%, #3c1395 100%); /* promo pill */
 
   /* ---------- Typography ---------- */
-  --font-family: "Metropolis", "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-  --font-size-xs: 12px;
-  --font-size-sm: 14px;
-  --font-size-md: 16px;
-  --font-size-lg: 20px;
-  --font-size-xl: 28px;
-  --font-size-xxl: 36px;
-  --font-weight-normal: 400;
-  --font-weight-bold: 700;
+  --font-family: 'Metropolis', Arial, Helvetica, sans-serif;
 
-  /* ---------- Spacing (4px scale) ---------- */
+  --font-size-xxs: 10px; /* card platform strip, small labels */
+  --font-size-xs: 12px; /* card name, region, "From", badges */
+  --font-size-sm: 14px; /* header utility links, breadcrumbs */
+  --font-size-button: 15px;
+  --font-size-md: 16px; /* body, nav links */
+  --font-size-search: 19px;
+  --font-size-price: 22px; /* card price */
+  --font-size-h1: 26px; /* product title */
+  --font-size-h2: 30px; /* section headings */
+  --font-size-price-lg: 32px; /* product page price */
+
+  --font-weight-normal: 400;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+  --font-weight-black: 800;
+
+  /* ---------- Spacing (4px scale + the 20px layout gap) ---------- */
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
   --space-4: 16px;
-  --space-5: 24px;
+  --space-5: 20px; /* gap between cards, container side padding */
   --space-6: 32px;
   --space-7: 48px;
 
-  /* ---------- Shapes ---------- */
-  --radius-sm: 4px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
-  --shadow-card: 0 8px 24px rgba(0, 0, 0, 0.35);
+  /* ---------- Shapes: square almost everywhere ---------- */
+  --radius-tag: 2px; /* small tags */
+  --radius-pill: 5px; /* promo pill */
 
-  --container-width: 1280px;
-  --header-height: 72px;
+  --container-width: 1200px;
+  --button-height: 35px;
 }
 
 /* ---------- Base / reset ---------- */
@@ -68,14 +109,24 @@ body {
 }
 
 body {
-  min-height: 100vh;
-  background: var(--color-bg-gradient), var(--color-bg);
-  background-repeat: no-repeat;
+  background: var(--color-bg);
   color: var(--color-text);
   font-family: var(--font-family);
   font-size: var(--font-size-md);
-  line-height: 1.5;
+  font-weight: var(--font-weight-normal);
+  line-height: 24px;
   -webkit-font-smoothing: antialiased;
+}
+
+/* Header on top, footer at the bottom even when a page is short. */
+#root {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+main {
+  flex: 1;
 }
 
 a {
@@ -103,7 +154,7 @@ h1,
 h2,
 h3 {
   margin: 0;
-  line-height: 1.2;
+  line-height: 1.25;
 }
 
 /* Centered page width, reused by layout and pages. */
@@ -111,45 +162,55 @@ h3 {
   width: 100%;
   max-width: var(--container-width);
   margin: 0 auto;
-  padding: 0 var(--space-4);
+  padding: 0 var(--space-5);
 }
 
-/* The yellow Eneba button, used everywhere. */
+/* ---------- Buttons ---------- */
+
+/* Primary: the yellow Eneba button. */
 .btn-primary {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
-  padding: var(--space-3) var(--space-5);
+  min-height: var(--button-height);
+  padding: 0 10px;
   border: none;
-  border-radius: var(--radius-sm);
+  border-radius: 0;
   background: var(--color-accent);
   color: var(--color-accent-text);
-  font-weight: var(--font-weight-bold);
+  font-size: var(--font-size-button);
+  font-weight: var(--font-weight-black);
   transition: background 0.15s;
 }
 .btn-primary:hover:not(:disabled) {
   background: var(--color-accent-hover);
 }
 .btn-primary:disabled {
-  background: #5b4a8a;
+  background: rgba(255, 255, 255, 0.15);
   color: var(--color-text-muted);
   cursor: not-allowed;
 }
 
-/* Outline button for secondary actions. */
+/* Secondary: transparent with a 1px white border. */
 .btn-secondary {
-  padding: var(--space-2) var(--space-4);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--button-height);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: 0;
   background: transparent;
-  transition: background 0.15s;
+  font-size: var(--font-size-button);
+  font-weight: var(--font-weight-black);
+  transition: background 0.15s, border-color 0.15s;
 }
 .btn-secondary:hover:not(:disabled) {
-  background: var(--color-surface-hover);
+  background: rgba(255, 255, 255, 0.1);
 }
 .btn-secondary:disabled {
-  opacity: 0.4;
+  opacity: 0.35;
   cursor: not-allowed;
 }
 

@@ -1,4 +1,5 @@
-// /product/:slug: product details + every seller's offer with "Add to cart".
+// /product/:slug: Eneba-style 3-column layout (cover | title + features | featured offer)
+// followed by every seller's offer with "Add to cart".
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { fetchProduct } from '../../api/client.ts'
@@ -48,67 +49,130 @@ export default function ProductPage() {
   const from = product.from_price_cents
   const discount = from === null ? 0 : discountPercent(product.original_price_cents, from)
 
+  // The backend returns offers with in-stock ones first, cheapest first.
+  // So the first in-stock offer is the cheapest: show it as the "featured offer".
+  const inStock = product.offers.filter((o) => o.stock > 0)
+  const featured = inStock[0]
+  const others = inStock.slice(1)
+
   return (
     <div className={`container ${styles.page}`}>
-      <Link to="/store" className={styles.back}>
-        ‹ Back to store
-      </Link>
+      <nav className={styles.breadcrumbs} aria-label="Breadcrumb">
+        <Link to="/store">Store</Link>
+        <span aria-hidden="true">›</span>
+        <Link to={`/store?type=${product.type}`}>{typeLabel(product.type)}</Link>
+        <span aria-hidden="true">›</span>
+        <span className={styles.crumbCurrent}>{product.name}</span>
+      </nav>
 
-      <div className={styles.top}>
-        <ProductImage src={product.image_url} name={product.name} className={styles.image} />
+      <div className={styles.layout}>
+        {/* Column 1: cover */}
+        <ProductImage src={product.image_url} name={product.name} className={styles.cover} />
 
-        <div className={styles.info}>
-          <h1>{product.name}</h1>
-
-          <div className={styles.chips}>
-            <span>{product.platform}</span>
-            <span>{product.region}</span>
-            <span>{typeLabel(product.type)}</span>
+        {/* Column 2: title + feature rows */}
+        <div className={styles.main}>
+          <div className={styles.titleRow}>
+            <h1>{product.name}</h1>
+            {/* Ribbon-shaped wishlist counter */}
+            <div className={styles.wishlist} title="People who have this on their wishlist">
+              <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6">
+                <path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z" strokeLinejoin="round" />
+              </svg>
+              <span>{product.wishlist_count}</span>
+            </div>
           </div>
+
+          <ul className={styles.features}>
+            <li>
+              <svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true" fill="none" stroke="var(--color-region)" strokeWidth="2">
+                <circle cx="20" cy="20" r="18" />
+                <path d="m12 20 6 6 10-12" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              <div>
+                <strong>{regionTitle(product.region)}</strong>
+                <span>{regionText(product.region)}</span>
+              </div>
+            </li>
+            <li>
+              <svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2">
+                <rect x="4" y="12" width="32" height="18" rx="9" />
+                <path d="M12 18v6M9 21h6" strokeLinecap="round" />
+                <circle cx="27" cy="19" r="1.5" fill="currentColor" />
+                <circle cx="30" cy="23" r="1.5" fill="currentColor" />
+              </svg>
+              <div>
+                <strong>{product.platform}</strong>
+                <span>
+                  Activate/redeem on <em className={styles.link}>{product.platform}</em>
+                </span>
+              </div>
+            </li>
+            <li>
+              <svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2">
+                <circle cx="13" cy="27" r="7" />
+                <path d="m18 22 14-14m-4 4 4 4m-8 0 3 3" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              <div>
+                <strong>Digital key</strong>
+                <span>This is a digital edition of the product (CD-KEY)</span>
+                <span className={styles.instant}>Instant delivery</span>
+              </div>
+            </li>
+          </ul>
 
           <dl className={styles.details}>
             {product.publisher && (
-              <>
-                <dt>Publisher</dt>
+              <div>
+                <dt>Publisher:</dt>
                 <dd>{product.publisher}</dd>
-              </>
+              </div>
             )}
             {product.release_date && (
-              <>
-                <dt>Release date</dt>
+              <div>
+                <dt>Release date:</dt>
                 <dd>{product.release_date}</dd>
-              </>
+              </div>
             )}
             {product.genres.length > 0 && (
-              <>
-                <dt>Genres</dt>
+              <div>
+                <dt>Genres:</dt>
                 <dd>{product.genres.join(', ')}</dd>
-              </>
+              </div>
             )}
           </dl>
-
-          <p className={styles.wishlist}>♥ {product.wishlist_count} people have this on their wishlist</p>
-
-          <div className={styles.priceBox}>
-            {from === null ? (
-              <span className={styles.price}>Sold out</span>
-            ) : (
-              <>
-                <span className={styles.from}>From</span>
-                <span className={styles.price}>{formatPrice(from)}</span>
-                {discount > 0 && (
-                  <>
-                    <span className={styles.original}>{formatPrice(product.original_price_cents)}</span>
-                    <span className={styles.discount}>-{discount}%</span>
-                  </>
-                )}
-              </>
-            )}
-          </div>
         </div>
+
+        {/* Column 3: featured offer panel */}
+        <aside className={styles.offerPanel}>
+          {featured ? (
+            <>
+              <span className={styles.featuredLabel}>Featured offer</span>
+              <div className={styles.panelPrice}>
+                <span>{formatPrice(featured.price_cents)}</span>
+                {discount > 0 && from === featured.price_cents && (
+                  <span className={styles.panelDiscount}>
+                    <s>{formatPrice(product.original_price_cents)}</s> -{discount}%
+                  </span>
+                )}
+              </div>
+              <span className={styles.soldBy}>Sold by {featured.seller_name}</span>
+              <AddToCartButton offer={featured} product={product} />
+              {others.length > 0 && (
+                <a href="#offers" className={styles.moreOffers}>
+                  +{others.length} {others.length === 1 ? 'offer' : 'offers'} from {formatPrice(others[0].price_cents)}
+                </a>
+              )}
+            </>
+          ) : (
+            <>
+              <span className={styles.featuredLabel}>Out of stock</span>
+              <span className={styles.panelPrice}>Sold out</span>
+            </>
+          )}
+        </aside>
       </div>
 
-      <section className={styles.section}>
+      <section id="offers" className={styles.section}>
         <h2>Offers ({product.offers.length})</h2>
         <ul className={styles.offers}>
           {product.offers.map((offer) => (
@@ -127,24 +191,17 @@ export default function ProductPage() {
   )
 }
 
+// Display text for the region feature row.
+function regionTitle(region: string): string {
+  return region === 'GLOBAL' ? 'Global' : region.charAt(0) + region.slice(1).toLowerCase()
+}
+function regionText(region: string): string {
+  return region === 'GLOBAL' ? 'Can be activated worldwide' : `Can be activated in ${regionTitle(region)}`
+}
+
 // One seller's offer. Sold-out offers are grayed out and can't be added.
 function OfferRow({ offer, product }: { offer: Offer; product: ProductDetail }) {
-  const { items, addItem } = useCart()
-  const inCart = items.find((i) => i.offerId === offer.id)?.quantity ?? 0
   const soldOut = offer.stock === 0
-  const maxReached = inCart >= offer.stock
-
-  function handleAdd() {
-    addItem({
-      offerId: offer.id,
-      productSlug: product.slug,
-      productName: product.name,
-      imageUrl: product.image_url,
-      sellerName: offer.seller_name,
-      priceCents: offer.price_cents,
-      stock: offer.stock,
-    })
-  }
 
   return (
     <li className={`${styles.offer} ${soldOut ? styles.offerSoldOut : ''}`}>
@@ -164,12 +221,37 @@ function OfferRow({ offer, product }: { offer: Offer; product: ProductDetail }) 
 
       <span className={styles.offerPrice}>{formatPrice(offer.price_cents)}</span>
 
-      <div className={styles.offerAction}>
-        <button className="btn-primary" onClick={handleAdd} disabled={soldOut || maxReached}>
-          {soldOut ? 'Sold out' : maxReached ? 'Max in cart' : 'Add to cart'}
-        </button>
-        {inCart > 0 && <span className={styles.inCart}>{inCart} in cart</span>}
-      </div>
+      <AddToCartButton offer={offer} product={product} />
     </li>
+  )
+}
+
+// "Add to cart" for one offer, used by the featured panel and by every offer row.
+// Disabled when sold out or when the cart already holds all available keys.
+function AddToCartButton({ offer, product }: { offer: Offer; product: ProductDetail }) {
+  const { items, addItem } = useCart()
+  const inCart = items.find((i) => i.offerId === offer.id)?.quantity ?? 0
+  const soldOut = offer.stock === 0
+  const maxReached = inCart >= offer.stock
+
+  function handleAdd() {
+    addItem({
+      offerId: offer.id,
+      productSlug: product.slug,
+      productName: product.name,
+      imageUrl: product.image_url,
+      sellerName: offer.seller_name,
+      priceCents: offer.price_cents,
+      stock: offer.stock,
+    })
+  }
+
+  return (
+    <div className={styles.addToCart}>
+      <button className="btn-primary" onClick={handleAdd} disabled={soldOut || maxReached}>
+        {soldOut ? 'Sold out' : maxReached ? 'Max in cart' : 'Add to cart'}
+      </button>
+      {inCart > 0 && <span className={styles.inCart}>{inCart} in cart</span>}
+    </div>
   )
 }
