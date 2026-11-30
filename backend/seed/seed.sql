@@ -15,8 +15,9 @@ INSERT INTO products (slug, name, type, platform, region, genres, image_url, des
 ('cyberpunk-2077-steam-key-global', 'Cyberpunk 2077', 'game', 'Steam', 'GLOBAL',
  '{RPG,Open World,Sci-fi}', 'https://cdn.akamai.steamstatic.com/steam/apps/1091500/library_600x900.jpg',
  'An open-world action-adventure RPG set in the megalopolis of Night City.', 'CD PROJEKT RED', '2020-12-10', 5999),
+-- DLCs have no portrait cover on Steam, so Phantom Liberty uses the base game's cover.
 ('cyberpunk-2077-phantom-liberty-steam-key-global', 'Cyberpunk 2077: Phantom Liberty', 'dlc', 'Steam', 'GLOBAL',
- '{RPG,Sci-fi}', 'https://cdn.akamai.steamstatic.com/steam/apps/2138330/library_600x900.jpg',
+ '{RPG,Sci-fi}', 'https://cdn.akamai.steamstatic.com/steam/apps/1091500/library_600x900.jpg',
  'A spy-thriller expansion for Cyberpunk 2077. Requires the base game.', 'CD PROJEKT RED', '2023-09-26', 2999),
 ('elden-ring-steam-key-global', 'Elden Ring', 'game', 'Steam', 'GLOBAL',
  '{Action,RPG,Souls-like}', 'https://cdn.akamai.steamstatic.com/steam/apps/1245620/library_600x900.jpg',

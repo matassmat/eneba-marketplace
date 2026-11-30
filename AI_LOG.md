@@ -174,3 +174,11 @@ Me: plan OK; copy the three font files; Register → /login until auth is OK; **
 - **Footer (new, static):** Shop / Platforms / Account link columns to existing routes + a "not affiliated with Eneba" note.
 - **Seed:** game images → `library_600x900.jpg` (Steam portrait, 2:3, cropped to 5:7 by `object-fit: cover`); gift cards → placehold.co 600×840. Needs `go run ./cmd/seed` + `go run ./cmd/checkimages` locally.
 - **Verified:** build + lint clean; same end-to-end browser test as before (filters/URL, reload, pagination, typo search, sold-out offer, cart/localStorage, 404s, phone width) plus featured panel content, Metropolis 800 actually loaded, body color `#4618AC`, footer present. Fixed one issue seen in screenshots: footer divider was wider than the columns.
+
+### Follow-up prompt (me)
+
+> `BROKEN product Cyberpunk 2077: Phantom Liberty (404 Not Found) https://cdn.akamai.steamstatic.com/steam/apps/2138330/library_600x900.jpg` — one picture is still broken.
+
+### What the AI did
+
+Steam doesn't generate the portrait `library_600x900` cover for DLCs (only for full games). Phantom Liberty now uses the base Cyberpunk 2077 cover (app 1091500), a URL that already passed `checkimages`, with a comment in `seed.sql` explaining why. Same fix as the earlier Phantom Liberty banner. Re-run `go run ./cmd/seed` and `go run ./cmd/checkimages`.
