@@ -62,4 +62,43 @@ Improvement ideas suggested (NOT implemented, waiting for decision):
 - `UNIQUE (offers.product_id, offers.seller_id)`.
 - Encrypt key codes at rest.
 
-Questions asked: see the end of the session reply (cents vs euros in query params, gift cards in seed, image check).
+Questions asked: cents vs euros in query params, gift cards in seed, image check.
+
+### Follow-up prompt (me)
+
+> I started the server. Curl works. Answers: 1. No, cents stay in the API, frontend converts to euros. 2. Yes, add a few gift cards with another image source. 3. I will check the images locally.
+>
+> Implement UNIQUE(order_items.key_id), (orders.stripe_session_id), (offers.product_id, seller_id), (keys.code). Implement keys.reserved_at. From price only from offers that have stock. Pagination on GET /api/products. Return total count too so the frontend can show page numbers. Leave the banner endpoint for the homepage step.
+
+### What the AI did
+
+- **New migration `migrations/002_constraints_reserved_at.sql`** (instead of editing 001, because 001 was already applied on Neon and `CREATE TABLE IF NOT EXISTS` would not change existing tables):
+  - `CREATE UNIQUE INDEX IF NOT EXISTS` on `order_items(key_id)`, `orders(stripe_session_id)`, `offers(product_id, seller_id)`, `keys(code)`. A unique index behaves like a UNIQUE constraint but supports `IF NOT EXISTS`, so the file is re-runnable. NULLs are not equal to each other, so many order items can still have `key_id = NULL` before the webhook.
+  - Dropped `offers_product_id_idx`: the new `(product_id, seller_id)` index starts with `product_id` and covers it.
+  - `ALTER TABLE keys ADD COLUMN IF NOT EXISTS reserved_at TIMESTAMPTZ` (used later in checkout to release abandoned reservations).
+- **Seed renamed `002_seed.sql` → `999_seed.sql`** so it always runs after all schema migrations.
+- **Seed additions:** 4 gift cards (Steam 20/50 EUR, Xbox 25 EUR, PlayStation 20 EUR) with placehold.co images (460x215, same size as Steam headers); gift card offers priced at 95–102% of face value; the cheapest Elden Ring GLOBAL offer is set to sold out to demonstrate the stock rule.
+- **From price / offer_count now only count offers with at least one `available` key** (shared `inStock` SQL snippet used by list and detail). Detail still returns sold-out offers (`stock: 0`), listed after the in-stock ones.
+- **Pagination:** `page` (default 1) and `page_size` (default 20, max 100). Response changed from an array to `{"items": [...], "total": N, "page": 1, "page_size": 20}`. Total comes from a separate `SELECT COUNT(*)` that shares the same FROM + WHERE string as the page query, so it always matches the filters. Every ORDER BY ends with `p.id` so pages are stable.
+- Bug found while testing and fixed: `ORDER BY stock = 0` failed (Postgres can't use an output alias inside an expression) → stock moved into a `LEFT JOIN LATERAL`.
+- `writeJSON` now uses `SetEscapeHTML(false)` so `>` is not sent as `\u003e`.
+
+Tested locally by first applying the OLD migrations (like Neon is now), then running the new migrate twice: constraints created, duplicate inserts rejected, pagination/total/filters/sorts correct, sold-out offer excluded from the from price, 400 on bad page/page_size.
+
+### Follow-up prompt (me)
+
+> Works on Neon. Three things:
+> 1. Every migrate now runs the 999 seed which truncates everything. Track applied migrations in a schema_migrations table so each migration only runs once, move the seed out of migrations into a separate command that I run manually, and explain how schema_migrations works.
+> 2. I don't want to check images manually. Add a small tool like cmd/checkimages that sends a HEAD request to every product and banner image URL and prints OK or BROKEN. Later in the frontend, every image should have an onError fallback to an Eneba-style placeholder (purple gradient with the product name), so a broken URL never shows as a broken image.
+> 3. Explain simply, as if to someone new to SQL: what LEFT JOIN LATERAL does in the product list query and why it's needed; how search works: ILIKE vs the <% word similarity operator.
+
+### What the AI did
+
+- **`cmd/migrate/main.go` rewritten:** creates `schema_migrations (version TEXT PRIMARY KEY, applied_at)`. For each `migrations/*.sql` file in name order: skip if its file name is already in the table; otherwise run the file AND insert its name **in one transaction** (both happen or neither). Prints how many new migrations were applied.
+  - On the existing Neon DB the first run re-runs 001 and 002 once (they are idempotent, `IF NOT EXISTS`) and records them; after that they never run again.
+  - Rule from now on: never edit an applied migration; add a new numbered file.
+- **Seed moved:** `migrations/999_seed.sql` → `seed/seed.sql`, run manually with the new `cmd/seed/main.go` (also in one transaction, so a failed seed doesn't leave an empty DB after the TRUNCATE).
+- **New `cmd/checkimages/main.go`:** reads all product + banner image URLs (`UNION ALL`), sends a HEAD request to each (10 s timeout), prints `OK` or `BROKEN (reason) url`; BROKEN = network error, non-2xx status, or a Content-Type that isn't `image/*`. Exits with code 1 if anything is broken.
+- **Noted for the frontend step (not implemented yet):** every `<img>` gets an `onError` fallback to an Eneba-style placeholder (purple gradient + product name).
+- Tested locally: simulated the current Neon state, migrate ×2 (second run applies 0, users kept), seed, a deliberately broken migration (rolled back and not recorded), checkimages against a local server (OK / 404 / HTML-not-image all detected). Steam CDN is blocked in the AI's sandbox, so real image checks must be run locally.
+- Explained LEFT JOIN LATERAL and ILIKE vs `<%` in plain language (see the session reply).

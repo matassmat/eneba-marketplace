@@ -1,4 +1,5 @@
--- 002_seed.sql: demo data for development.
+-- seed.sql: demo data for development. Run manually: go run ./cmd/seed
+-- (run go run ./cmd/migrate first so the tables exist).
 -- WARNING: the TRUNCATE below deletes ALL rows (including real users) so the file
 -- can be re-run to get a clean dataset. Do not run it against production data.
 
@@ -69,6 +70,22 @@ INSERT INTO products (slug, name, type, platform, region, genres, image_url, des
  '{Co-op,Adventure,Platformer}', 'https://cdn.akamai.steamstatic.com/steam/apps/1426210/header.jpg',
  'A genre-bending co-op adventure built purely for two players.', 'Electronic Arts', '2021-03-26', 3999);
 
+-- Gift cards: no Steam app page, so the image is a generated placeholder
+-- (placehold.co, same 460x215 size as Steam headers). original_price = face value.
+INSERT INTO products (slug, name, type, platform, region, genres, image_url, description, publisher, release_date, original_price_cents) VALUES
+('steam-gift-card-20-eur-europe', 'Steam Gift Card 20 EUR', 'gift_card', 'Steam', 'EUROPE', '{}',
+ 'https://placehold.co/460x215/171a21/ffffff/png?text=Steam+Gift+Card+20+EUR',
+ 'Adds 20 EUR to your Steam Wallet. Works only for EUR Steam accounts.', 'Valve', NULL, 2000),
+('steam-gift-card-50-eur-europe', 'Steam Gift Card 50 EUR', 'gift_card', 'Steam', 'EUROPE', '{}',
+ 'https://placehold.co/460x215/171a21/ffffff/png?text=Steam+Gift+Card+50+EUR',
+ 'Adds 50 EUR to your Steam Wallet. Works only for EUR Steam accounts.', 'Valve', NULL, 5000),
+('xbox-gift-card-25-eur-europe', 'Xbox Gift Card 25 EUR', 'gift_card', 'Xbox Live', 'EUROPE', '{}',
+ 'https://placehold.co/460x215/107c10/ffffff/png?text=Xbox+Gift+Card+25+EUR',
+ 'Adds 25 EUR to your Microsoft account for games, apps and Game Pass.', 'Microsoft', NULL, 2500),
+('playstation-store-gift-card-20-eur-europe', 'PlayStation Store Gift Card 20 EUR', 'gift_card', 'PSN', 'EUROPE', '{}',
+ 'https://placehold.co/460x215/003791/ffffff/png?text=PlayStation+Store+20+EUR',
+ 'Adds 20 EUR to your PlayStation Network wallet.', 'Sony Interactive Entertainment', NULL, 2000);
+
 -- ---------- Sellers ----------
 INSERT INTO sellers (name, rating, verified) VALUES
 ('KeyKingdom', 4.92, true),
@@ -79,11 +96,16 @@ INSERT INTO sellers (name, rating, verified) VALUES
 -- ---------- Offers ----------
 -- Every product gets an offer from each seller EXCEPT one (=> 3 offers),
 -- and every third product also skips a second seller (=> 2 offers).
--- Price = 50%..79% of the original price, rounded to x.99 (deterministic, no random()).
+-- Games/DLC: price = 50%..79% of the original price.
+-- Gift cards sell close to face value: 95%..102%.
+-- Both rounded down to whole euros + 0.99 (deterministic, no random()).
 INSERT INTO offers (product_id, seller_id, price_cents)
 SELECT p.id,
        s.id,
-       (p.original_price_cents * (50 + (p.id * 7 + s.id * 13) % 30) / 100) / 100 * 100 + 99
+       CASE WHEN p.type = 'gift_card'
+            THEN (p.original_price_cents * (95 + (p.id * 7 + s.id * 13) % 8) / 100) / 100 * 100 + 99
+            ELSE (p.original_price_cents * (50 + (p.id * 7 + s.id * 13) % 30) / 100) / 100 * 100 + 99
+       END
 FROM products p
 CROSS JOIN sellers s
 WHERE s.id <> (p.id % 4) + 1                           -- skip one seller per product
@@ -100,6 +122,17 @@ SELECT o.id,
        'available'
 FROM offers o
 CROSS JOIN generate_series(1, 5);
+
+-- Demo of "from price only counts offers with stock": the cheapest Elden Ring
+-- (GLOBAL) offer is sold out, so its from price is the 2nd cheapest offer.
+UPDATE keys SET status = 'sold'
+WHERE offer_id = (
+    SELECT o.id FROM offers o
+    JOIN products p ON p.id = o.product_id
+    WHERE p.slug = 'elden-ring-steam-key-global'
+    ORDER BY o.price_cents, o.id
+    LIMIT 1
+);
 
 -- ---------- Users ----------
 -- Every demo user's password is: password123 (bcrypt hash, cost 10)

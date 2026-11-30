@@ -30,8 +30,8 @@ type ProductSummary struct {
 	ImageURL           string   `json:"image_url"`
 	ReleaseDate        *string  `json:"release_date"`         // "YYYY-MM-DD" or null
 	OriginalPriceCents int64    `json:"original_price_cents"` // "old" price shown crossed out
-	FromPriceCents     *int64   `json:"from_price_cents"`     // cheapest offer, null if no offers
-	OfferCount         int64    `json:"offer_count"`
+	FromPriceCents     *int64   `json:"from_price_cents"`     // cheapest offer WITH stock, null if none
+	OfferCount         int64    `json:"offer_count"`          // offers that have stock
 	WishlistCount      int64    `json:"wishlist_count"`
 }
 
@@ -41,6 +41,15 @@ type ProductDetail struct {
 	Description string  `json:"description"`
 	Publisher   string  `json:"publisher"`
 	Offers      []Offer `json:"offers"`
+}
+
+// ProductPage is the response of GET /api/products: one page of products
+// plus the total number of matches, so the frontend can show page numbers.
+type ProductPage struct {
+	Items    []ProductSummary `json:"items"`
+	Total    int64            `json:"total"`
+	Page     int              `json:"page"`
+	PageSize int              `json:"page_size"`
 }
 
 // Offer is one seller's price for a product.
@@ -54,24 +63,38 @@ type Offer struct {
 	SellerVerified bool    `json:"seller_verified"`
 }
 
-// The SELECT part shared by the list and the detail query.
-// LEFT JOIN LATERAL runs the small sub-query once per product row:
-// it computes the "from price" (MIN offer price) and the number of offers.
-const productSelect = `
-SELECT p.id, p.slug, p.name, p.type, p.platform, p.region, p.genres, p.image_url,
-       p.release_date::text, p.original_price_cents,
-       o.from_price_cents, o.offer_count,
-       (SELECT COUNT(*) FROM wishlists w WHERE w.product_id = p.id) AS wishlist_count
+// Only offers that still have at least one available key count as "in stock".
+// Used for the from price and offer_count in both the list and the detail query.
+const inStock = `EXISTS (SELECT 1 FROM keys k WHERE k.offer_id = offers.id AND k.status = 'available')`
+
+// The FROM part of the list query. LEFT JOIN LATERAL runs the small sub-query
+// once per product row: it computes the "from price" (MIN price of in-stock
+// offers) and the number of in-stock offers.
+const productFrom = `
 FROM products p
 LEFT JOIN LATERAL (
     SELECT MIN(price_cents) AS from_price_cents, COUNT(*) AS offer_count
     FROM offers
-    WHERE offers.product_id = p.id
+    WHERE offers.product_id = p.id AND ` + inStock + `
 ) o ON true`
+
+const productColumns = `
+SELECT p.id, p.slug, p.name, p.type, p.platform, p.region, p.genres, p.image_url,
+       p.release_date::text, p.original_price_cents,
+       o.from_price_cents, o.offer_count,
+       (SELECT COUNT(*) FROM wishlists w WHERE w.product_id = p.id) AS wishlist_count`
+
+// Pagination defaults and limit (a cap stops ?page_size=1000000).
+const (
+	defaultPageSize = 20
+	maxPageSize     = 100
+)
 
 // Allowed ?sort= values. Using a fixed map (instead of putting user input
 // into SQL) prevents SQL injection through the ORDER BY clause.
 var sortOptions = map[string]string{
+	// Every option ends with p.id so rows with equal values always come in the
+	// same order; otherwise a product could appear on two pages or on none.
 	"price_asc":  "o.from_price_cents ASC NULLS LAST, p.id",
 	"price_desc": "o.from_price_cents DESC NULLS LAST, p.id",
 	"newest":     "p.release_date DESC NULLS LAST, p.id",
@@ -79,7 +102,8 @@ var sortOptions = map[string]string{
 
 // List handles GET /api/products
 // Query params (all optional): search, platform, region, type, min_price, max_price
-// (prices in cents, compared to the "from price"), sort = price_asc | price_desc | newest.
+// (prices in cents, compared to the "from price"), sort = price_asc | price_desc | newest,
+// page (default 1), page_size (default 20, max 100).
 func (h *ProductHandler) List(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 
@@ -122,10 +146,34 @@ func (h *ProductHandler) List(w http.ResponseWriter, r *http.Request) {
 		where = append(where, "o.from_price_cents "+op+" "+addArg(cents))
 	}
 
-	sql := productSelect
-	if len(where) > 0 {
-		sql += "\nWHERE " + strings.Join(where, " AND ")
+	page, err := intParam(q.Get("page"), 1)
+	if err != nil || page < 1 {
+		writeError(w, http.StatusBadRequest, "page must be an integer >= 1")
+		return
 	}
+	pageSize, err := intParam(q.Get("page_size"), defaultPageSize)
+	if err != nil || pageSize < 1 || pageSize > maxPageSize {
+		writeError(w, http.StatusBadRequest, fmt.Sprintf("page_size must be an integer between 1 and %d", maxPageSize))
+		return
+	}
+
+	// FROM + WHERE is shared by the count query and the page query,
+	// so the total always matches the filters.
+	fromWhere := productFrom
+	if len(where) > 0 {
+		fromWhere += "\nWHERE " + strings.Join(where, " AND ")
+	}
+
+	// 1) Total number of matching products (ignores page/page_size).
+	var total int64
+	if err := h.DB.QueryRow(r.Context(), "SELECT COUNT(*)"+fromWhere, args...).Scan(&total); err != nil {
+		log.Printf("count products: %v", err)
+		writeError(w, http.StatusInternalServerError, "database error")
+		return
+	}
+
+	// 2) The requested page.
+	sql := productColumns + fromWhere
 
 	// Ordering: explicit ?sort= wins; otherwise best search match first; otherwise by name.
 	sortParam := q.Get("sort")
@@ -138,10 +186,12 @@ func (h *ProductHandler) List(w http.ResponseWriter, r *http.Request) {
 		}
 		sql += "\nORDER BY " + orderBy
 	case search != "":
-		sql += "\nORDER BY word_similarity($1, p.name) DESC, p.name"
+		sql += "\nORDER BY word_similarity($1, p.name) DESC, p.name, p.id"
 	default:
-		sql += "\nORDER BY p.name"
+		sql += "\nORDER BY p.name, p.id"
 	}
+	// LIMIT = how many rows, OFFSET = how many to skip. Page 3 of 20 skips 40.
+	sql += "\nLIMIT " + addArg(pageSize) + " OFFSET " + addArg((page-1)*pageSize)
 
 	rows, err := h.DB.Query(r.Context(), sql, args...)
 	if err != nil {
@@ -167,7 +217,7 @@ func (h *ProductHandler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	writeJSON(w, http.StatusOK, products)
+	writeJSON(w, http.StatusOK, ProductPage{Items: products, Total: total, Page: page, PageSize: pageSize})
 }
 
 // Get handles GET /api/products/{slug}: the product plus all its offers.
@@ -180,8 +230,8 @@ func (h *ProductHandler) Get(w http.ResponseWriter, r *http.Request) {
 	err := h.DB.QueryRow(ctx, `
 		SELECT p.id, p.slug, p.name, p.type, p.platform, p.region, p.genres, p.image_url,
 		       p.release_date::text, p.original_price_cents,
-		       (SELECT MIN(price_cents) FROM offers WHERE product_id = p.id) AS from_price_cents,
-		       (SELECT COUNT(*) FROM offers WHERE product_id = p.id) AS offer_count,
+		       (SELECT MIN(price_cents) FROM offers WHERE product_id = p.id AND `+inStock+`) AS from_price_cents,
+		       (SELECT COUNT(*) FROM offers WHERE product_id = p.id AND `+inStock+`) AS offer_count,
 		       (SELECT COUNT(*) FROM wishlists WHERE product_id = p.id) AS wishlist_count,
 		       p.description, p.publisher
 		FROM products p
@@ -202,15 +252,20 @@ func (h *ProductHandler) Get(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// 2) Its offers, cheapest first, with seller info and stock (available keys).
+	// 2) All its offers with seller info and stock (available keys).
+	// Sold-out offers are still returned (stock = 0, the frontend can grey them out),
+	// but listed after the in-stock ones; within each group cheapest first.
 	rows, err := h.DB.Query(ctx, `
-		SELECT o.id, o.price_cents,
-		       (SELECT COUNT(*) FROM keys k WHERE k.offer_id = o.id AND k.status = 'available') AS stock,
+		SELECT o.id, o.price_cents, k.stock,
 		       s.id, s.name, s.rating::float8, s.verified
 		FROM offers o
 		JOIN sellers s ON s.id = o.seller_id
+		LEFT JOIN LATERAL (
+		    SELECT COUNT(*) AS stock FROM keys
+		    WHERE keys.offer_id = o.id AND keys.status = 'available'
+		) k ON true
 		WHERE o.product_id = $1
-		ORDER BY o.price_cents, o.id`, p.ID)
+		ORDER BY k.stock = 0, o.price_cents, o.id`, p.ID)
 	if err != nil {
 		log.Printf("get offers: %v", err)
 		writeError(w, http.StatusInternalServerError, "database error")
@@ -236,6 +291,14 @@ func (h *ProductHandler) Get(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusOK, p)
+}
+
+// intParam parses an optional integer query parameter; empty means fallback.
+func intParam(v string, fallback int) (int, error) {
+	if v == "" {
+		return fallback, nil
+	}
+	return strconv.Atoi(v)
 }
 
 // scanSummary reads one row of productSelect into a ProductSummary.
