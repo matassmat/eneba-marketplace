@@ -111,3 +111,42 @@ Tested locally by first applying the OLD migrations (like Neon is now), then run
 ### AI answer
 
 The folder exists only in the latest pushed commit (`d0bc297`, verified on `origin/claude/eneba-marketplace-setup-308isq`); the local copy hadn't pulled it yet. Fix: `git status` → (if needed `git fetch origin` + `git checkout claude/eneba-marketplace-setup-308isq`) → `git pull`, then from `backend`: `go run ./cmd/migrate` (creates `schema_migrations`, records 001/002) and `go run ./cmd/checkimages`. Note: `migrations/999_seed.sql` moved to `seed/seed.sql`.
+
+---
+
+## Session 2 — 2026-11-30: Frontend (React + Vite + TypeScript)
+
+### Prompt (me)
+
+> (Shared the assignment's technical requirements: React (TypeScript preferred), backend in PHP or Go, REST or GraphQL, any database, "a few features done extensively beat many fitting minimal requirements".)
+>
+> Since this is a private test project, from now on commit and push directly to main.
+> checkimages result: 26 OK, 1 BROKEN — banner "Cyberpunk 2077: Phantom Liberty" (404) library_hero.jpg. Fix it in seed.sql.
+>
+> Set up /frontend with React + Vite + TypeScript. Keep it simple: React Router for pages, CSS modules + one global CSS file with Eneba design tokens (colors, fonts, spacing as CSS variables). Explain the folder structure and each file.
+> 1. Header on every page: logo text, search bar, cart icon with count, login link. Search submits to the store page.
+> 2. Store page (/store): product grid, filters on the left (platform, region, type, price range), sort dropdown, search, pagination. Filters live in the URL query string.
+> 3. Product page: image, details, wishlist count, offers (seller, rating, price, stock, "Add to cart"), sold-out offers grayed out.
+> 4. Cart in localStorage (add/remove, /cart page with total). No checkout yet.
+> Styling: match eneba.com (dark purple background, yellow buttons, image-on-top cards, bold prices). Open it in my browser if needed, or ask for screenshots.
+> Stop after this and tell me how to run frontend + backend together.
+
+### What the AI did
+
+- **Git:** `main` on GitHub already contained the work (merged by me); merged the remaining AI_LOG commit into `main` (one AI_LOG conflict resolved by keeping both entries). Working on `main` from now on.
+- **Seed fix:** Phantom Liberty has no `library_hero` on Steam → banner now uses the base Cyberpunk 2077 hero image (app 1091500). Needs `go run ./cmd/seed` + `go run ./cmd/checkimages` locally to confirm.
+- **eneba.com access:** the Chrome browser tools weren't connected in this cloud session and eneba.com is blocked from the sandbox, so the styling is based on the AI's knowledge of Eneba's design + my description. All colors are tokens in `global.css`, so screenshots can be used later to fine-tune.
+- **Scaffold:** `create-vite` (react-ts template), removed demo files. Only added library: `react-router` (v8).
+- **Structure:**
+  - `src/main.tsx` — mounts React; wraps the app in `BrowserRouter` + `CartProvider`; imports `global.css` first.
+  - `src/App.tsx` — header + routes: `/` → `/store`, `/store`, `/product/:slug`, `/cart`, `/login` (placeholder), `*` (404).
+  - `src/styles/global.css` — design tokens (colors, font, font sizes, 4px spacing scale, radius, shadow) + reset + shared `.container`, `.btn-primary` (yellow), `.btn-secondary`.
+  - `src/api/types.ts` — TS interfaces mirroring the Go JSON; `src/api/client.ts` — `fetchProducts`, `fetchProduct`, error handling, `VITE_API_URL`.
+  - `src/utils/format.ts` — cents → "€19.99", discount %, type labels.
+  - `src/cart/CartContext.tsx` — cart state in React Context, saved to localStorage; items are offers; quantity capped by stock.
+  - `components/` — `Header`, `ProductImage` (onError → purple gradient placeholder with the name), `ProductCard`, `Pagination`.
+  - `pages/` — `StorePage` (+ `Filters`), `ProductPage`, `CartPage`, `MessagePage`.
+- **Store:** URL query string is the single source of truth and uses the same param names as the API, so it's passed straight through. Filter changes reset to page 1. Price inputs are euros, URL/API stay in cents. Old results stay visible (faded) while new ones load; stale requests are aborted with `AbortController`.
+- **Lint:** oxlint warned about `setState` inside `useEffect` (5×). Refactored: forms re-mount with a `key` instead of syncing state in effects; data fetching stores `{query, data/error}` and derives `loading`. Lint now clean.
+- **Tested end-to-end** (local Postgres + Go API + Vite + headless Chromium): redirect, 24 results/20 per page, filters → URL, reload keeps filters, Clear all, pagination, typo search from header, sold-out offer grayed + disabled, add to cart + header badge, cart quantity/remove, localStorage survives reload, 404s, no JS errors, no horizontal scroll on a phone. Image fallback verified (Steam CDN blocked in the sandbox → all placeholders).
+- **Bugs found via screenshots and fixed:** (1) page titles stuck to the header because `global.css` was imported after the component CSS and its `.container` padding overrode the pages' padding-top → import `global.css` first; (2) on phones the filter panel filled the whole first screen → collapsible "Show/Hide" on small screens.

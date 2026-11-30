@@ -1,0 +1,106 @@
+/* CSS Modules: class names here are local to Header (Vite renames them to
+   something unique), so .logo here never clashes with .logo elsewhere. */
+
+.header {
+  position: sticky; /* stays on top while scrolling */
+  top: 0;
+  z-index: 10;
+  background: var(--color-header);
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.3);
+}
+
+.inner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  height: var(--header-height);
+}
+
+.logo {
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: -1px;
+}
+
+.search {
+  flex: 1;
+  display: flex;
+  max-width: 640px;
+  background: var(--color-surface-input);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.search input {
+  flex: 1;
+  min-width: 0;
+  padding: var(--space-3) var(--space-4);
+  border: none;
+  background: transparent;
+  outline: none;
+}
+
+.search input::placeholder {
+  color: var(--color-text-muted);
+}
+
+.search button {
+  display: flex;
+  align-items: center;
+  padding: 0 var(--space-4);
+  border: none;
+  background: var(--color-accent);
+  color: var(--color-accent-text);
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  margin-left: auto;
+}
+
+.cart {
+  position: relative;
+  display: flex;
+}
+
+.badge {
+  position: absolute;
+  top: -6px;
+  right: -10px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 10px;
+  background: var(--color-accent);
+  color: var(--color-accent-text);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  line-height: 20px;
+  text-align: center;
+}
+
+.login {
+  font-weight: var(--font-weight-bold);
+}
+
+.login:hover,
+.cart:hover {
+  color: var(--color-accent);
+}
+
+/* Phones: search goes on its own row under logo + icons. */
+@media (max-width: 640px) {
+  .inner {
+    flex-wrap: wrap;
+    height: auto;
+    padding-top: var(--space-3);
+    padding-bottom: var(--space-3);
+    gap: var(--space-3);
+  }
+  .search {
+    order: 3;
+    flex-basis: 100%;
+  }
+}

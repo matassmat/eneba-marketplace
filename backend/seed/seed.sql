@@ -159,4 +159,4 @@ INSERT INTO banners (title, subtitle, image_url, link_url, position, active) VAL
 ('Baldur''s Gate 3', 'Game of the Year at the best price',
  'https://cdn.akamai.steamstatic.com/steam/apps/1086940/library_hero.jpg', '/products/baldurs-gate-3-steam-key-global', 2, true),
 ('Cyberpunk 2077: Phantom Liberty', 'The spy-thriller expansion is here',
- 'https://cdn.akamai.steamstatic.com/steam/apps/2138330/library_hero.jpg', '/products/cyberpunk-2077-phantom-liberty-steam-key-global', 3, true);
+ 'https://cdn.akamai.steamstatic.com/steam/apps/1091500/library_hero.jpg', '/products/cyberpunk-2077-phantom-liberty-steam-key-global', 3, true);

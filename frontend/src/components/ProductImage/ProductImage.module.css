@@ -1,0 +1,21 @@
+/* Both variants keep the Steam header ratio (460x215) so cards line up. */
+.image,
+.placeholder {
+  width: 100%;
+  aspect-ratio: 460 / 215;
+}
+
+.image {
+  object-fit: cover;
+}
+
+.placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
+  background: linear-gradient(135deg, #7b2ff7 0%, #4618ac 50%, #1c0b45 100%);
+  text-align: center;
+  font-weight: var(--font-weight-bold);
+  font-size: var(--font-size-lg);
+}

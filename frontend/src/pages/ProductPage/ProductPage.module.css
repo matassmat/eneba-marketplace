@@ -1,0 +1,223 @@
+.page {
+  padding-top: var(--space-5);
+  padding-bottom: var(--space-7);
+}
+
+.status {
+  padding-top: var(--space-7);
+  padding-bottom: var(--space-7);
+  text-align: center;
+  color: var(--color-text-muted);
+}
+
+.status p {
+  margin: var(--space-4) 0 var(--space-5);
+}
+
+.back {
+  display: inline-block;
+  margin-bottom: var(--space-4);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.back:hover {
+  color: var(--color-accent);
+}
+
+/* ---------- Image + info ---------- */
+.top {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: var(--space-6);
+  align-items: start;
+}
+
+.image {
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+}
+
+.info h1 {
+  font-size: var(--font-size-xxl);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.chips span {
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  text-transform: uppercase;
+}
+
+.details {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--space-1) var(--space-4);
+  margin: var(--space-5) 0 0;
+  font-size: var(--font-size-sm);
+}
+
+.details dt {
+  color: var(--color-text-muted);
+}
+
+.details dd {
+  margin: 0;
+}
+
+.wishlist {
+  margin: var(--space-4) 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.priceBox {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-3);
+  margin-top: var(--space-5);
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.from {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.price {
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-bold);
+}
+
+.original {
+  color: var(--color-text-muted);
+  text-decoration: line-through;
+}
+
+.discount {
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--color-discount);
+  color: #0b2b19;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+}
+
+/* ---------- Sections ---------- */
+.section {
+  margin-top: var(--space-7);
+}
+
+.section h2 {
+  margin-bottom: var(--space-4);
+  font-size: var(--font-size-lg);
+}
+
+.description {
+  max-width: 760px;
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+/* ---------- Offers ---------- */
+.offers {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.offer {
+  display: grid;
+  grid-template-columns: 1fr 120px 110px 170px; /* seller | stock | price | button */
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+/* Sold out: grayed and faded. The button is disabled in the TSX. */
+.offerSoldOut {
+  filter: grayscale(1);
+  opacity: 0.45;
+}
+
+.seller {
+  display: flex;
+  flex-direction: column;
+}
+
+.sellerName {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: var(--font-weight-bold);
+}
+
+.verified {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--color-discount);
+  color: #0b2b19;
+  font-size: 11px;
+}
+
+.rating {
+  color: var(--color-accent);
+  font-size: var(--font-size-sm);
+}
+
+.stock {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.offerPrice {
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+  text-align: right;
+}
+
+.offerAction {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-1);
+}
+
+.inCart {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  text-align: center;
+}
+
+@media (max-width: 860px) {
+  .top {
+    grid-template-columns: 1fr;
+  }
+  .offer {
+    grid-template-columns: 1fr auto;
+  }
+  .offerPrice {
+    text-align: left;
+  }
+}
