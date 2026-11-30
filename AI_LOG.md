@@ -102,3 +102,12 @@ Tested locally by first applying the OLD migrations (like Neon is now), then run
 - **Noted for the frontend step (not implemented yet):** every `<img>` gets an `onError` fallback to an Eneba-style placeholder (purple gradient + product name).
 - Tested locally: simulated the current Neon state, migrate ×2 (second run applies 0, users kept), seed, a deliberately broken migration (rolled back and not recorded), checkimages against a local server (OK / 404 / HTML-not-image all detected). Steam CDN is blocked in the AI's sandbox, so real image checks must be run locally.
 - Explained LEFT JOIN LATERAL and ILIKE vs `<%` in plain language (see the session reply).
+
+### Follow-up prompt (me)
+
+> Why does it give me this error?
+> `go run ./cmd/checkimages` → `stat C:\Users\matas\dev\eneba-marketplace\backend\cmd\checkimages: directory not found`
+
+### AI answer
+
+The folder exists only in the latest pushed commit (`d0bc297`, verified on `origin/claude/eneba-marketplace-setup-308isq`); the local copy hadn't pulled it yet. Fix: `git status` → (if needed `git fetch origin` + `git checkout claude/eneba-marketplace-setup-308isq`) → `git pull`, then from `backend`: `go run ./cmd/migrate` (creates `schema_migrations`, records 001/002) and `go run ./cmd/checkimages`. Note: `migrations/999_seed.sql` moved to `seed/seed.sql`.
