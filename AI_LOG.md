@@ -84,3 +84,21 @@ Questions asked: cents vs euros in query params, gift cards in seed, image check
 - `writeJSON` now uses `SetEscapeHTML(false)` so `>` is not sent as `\u003e`.
 
 Tested locally by first applying the OLD migrations (like Neon is now), then running the new migrate twice: constraints created, duplicate inserts rejected, pagination/total/filters/sorts correct, sold-out offer excluded from the from price, 400 on bad page/page_size.
+
+### Follow-up prompt (me)
+
+> Works on Neon. Three things:
+> 1. Every migrate now runs the 999 seed which truncates everything. Track applied migrations in a schema_migrations table so each migration only runs once, move the seed out of migrations into a separate command that I run manually, and explain how schema_migrations works.
+> 2. I don't want to check images manually. Add a small tool like cmd/checkimages that sends a HEAD request to every product and banner image URL and prints OK or BROKEN. Later in the frontend, every image should have an onError fallback to an Eneba-style placeholder (purple gradient with the product name), so a broken URL never shows as a broken image.
+> 3. Explain simply, as if to someone new to SQL: what LEFT JOIN LATERAL does in the product list query and why it's needed; how search works: ILIKE vs the <% word similarity operator.
+
+### What the AI did
+
+- **`cmd/migrate/main.go` rewritten:** creates `schema_migrations (version TEXT PRIMARY KEY, applied_at)`. For each `migrations/*.sql` file in name order: skip if its file name is already in the table; otherwise run the file AND insert its name **in one transaction** (both happen or neither). Prints how many new migrations were applied.
+  - On the existing Neon DB the first run re-runs 001 and 002 once (they are idempotent, `IF NOT EXISTS`) and records them; after that they never run again.
+  - Rule from now on: never edit an applied migration; add a new numbered file.
+- **Seed moved:** `migrations/999_seed.sql` → `seed/seed.sql`, run manually with the new `cmd/seed/main.go` (also in one transaction, so a failed seed doesn't leave an empty DB after the TRUNCATE).
+- **New `cmd/checkimages/main.go`:** reads all product + banner image URLs (`UNION ALL`), sends a HEAD request to each (10 s timeout), prints `OK` or `BROKEN (reason) url`; BROKEN = network error, non-2xx status, or a Content-Type that isn't `image/*`. Exits with code 1 if anything is broken.
+- **Noted for the frontend step (not implemented yet):** every `<img>` gets an `onError` fallback to an Eneba-style placeholder (purple gradient + product name).
+- Tested locally: simulated the current Neon state, migrate ×2 (second run applies 0, users kept), seed, a deliberately broken migration (rolled back and not recorded), checkimages against a local server (OK / 404 / HTML-not-image all detected). Steam CDN is blocked in the AI's sandbox, so real image checks must be run locally.
+- Explained LEFT JOIN LATERAL and ILIKE vs `<%` in plain language (see the session reply).

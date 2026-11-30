@@ -1,5 +1,5 @@
--- 999_seed.sql: demo data for development.
--- Named 999 so it always runs AFTER all schema migrations (files run in name order).
+-- seed.sql: demo data for development. Run manually: go run ./cmd/seed
+-- (run go run ./cmd/migrate first so the tables exist).
 -- WARNING: the TRUNCATE below deletes ALL rows (including real users) so the file
 -- can be re-run to get a clean dataset. Do not run it against production data.
 
