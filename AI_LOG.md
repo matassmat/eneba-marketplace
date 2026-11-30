@@ -62,4 +62,25 @@ Improvement ideas suggested (NOT implemented, waiting for decision):
 - `UNIQUE (offers.product_id, offers.seller_id)`.
 - Encrypt key codes at rest.
 
-Questions asked: see the end of the session reply (cents vs euros in query params, gift cards in seed, image check).
+Questions asked: cents vs euros in query params, gift cards in seed, image check.
+
+### Follow-up prompt (me)
+
+> I started the server. Curl works. Answers: 1. No, cents stay in the API, frontend converts to euros. 2. Yes, add a few gift cards with another image source. 3. I will check the images locally.
+>
+> Implement UNIQUE(order_items.key_id), (orders.stripe_session_id), (offers.product_id, seller_id), (keys.code). Implement keys.reserved_at. From price only from offers that have stock. Pagination on GET /api/products. Return total count too so the frontend can show page numbers. Leave the banner endpoint for the homepage step.
+
+### What the AI did
+
+- **New migration `migrations/002_constraints_reserved_at.sql`** (instead of editing 001, because 001 was already applied on Neon and `CREATE TABLE IF NOT EXISTS` would not change existing tables):
+  - `CREATE UNIQUE INDEX IF NOT EXISTS` on `order_items(key_id)`, `orders(stripe_session_id)`, `offers(product_id, seller_id)`, `keys(code)`. A unique index behaves like a UNIQUE constraint but supports `IF NOT EXISTS`, so the file is re-runnable. NULLs are not equal to each other, so many order items can still have `key_id = NULL` before the webhook.
+  - Dropped `offers_product_id_idx`: the new `(product_id, seller_id)` index starts with `product_id` and covers it.
+  - `ALTER TABLE keys ADD COLUMN IF NOT EXISTS reserved_at TIMESTAMPTZ` (used later in checkout to release abandoned reservations).
+- **Seed renamed `002_seed.sql` → `999_seed.sql`** so it always runs after all schema migrations.
+- **Seed additions:** 4 gift cards (Steam 20/50 EUR, Xbox 25 EUR, PlayStation 20 EUR) with placehold.co images (460x215, same size as Steam headers); gift card offers priced at 95–102% of face value; the cheapest Elden Ring GLOBAL offer is set to sold out to demonstrate the stock rule.
+- **From price / offer_count now only count offers with at least one `available` key** (shared `inStock` SQL snippet used by list and detail). Detail still returns sold-out offers (`stock: 0`), listed after the in-stock ones.
+- **Pagination:** `page` (default 1) and `page_size` (default 20, max 100). Response changed from an array to `{"items": [...], "total": N, "page": 1, "page_size": 20}`. Total comes from a separate `SELECT COUNT(*)` that shares the same FROM + WHERE string as the page query, so it always matches the filters. Every ORDER BY ends with `p.id` so pages are stable.
+- Bug found while testing and fixed: `ORDER BY stock = 0` failed (Postgres can't use an output alias inside an expression) → stock moved into a `LEFT JOIN LATERAL`.
+- `writeJSON` now uses `SetEscapeHTML(false)` so `>` is not sent as `\u003e`.
+
+Tested locally by first applying the OLD migrations (like Neon is now), then running the new migrate twice: constraints created, duplicate inserts rejected, pagination/total/filters/sorts correct, sold-out offer excluded from the from price, 400 on bad page/page_size.
