@@ -1,0 +1,8 @@
+# Secrets: the real connection string must never be committed
+.env
+
+# Compiled Go binaries (go build output)
+/backend
+/api
+/migrate
+*.exe

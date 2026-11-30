@@ -1,0 +1,73 @@
+// Package config reads application settings from environment variables.
+// For local development it can also load them from a .env file.
+package config
+
+import (
+	"bufio"
+	"errors"
+	"os"
+	"strings"
+)
+
+// Config holds every setting the server needs.
+type Config struct {
+	DatabaseURL string // Postgres connection string (Neon)
+	Port        string // HTTP port, e.g. "8080"
+	CORSOrigin  string // frontend origin allowed to call the API
+}
+
+// Load reads .env (if it exists) and then builds a Config from env variables.
+func Load() (Config, error) {
+	// A missing .env is fine (e.g. in production variables are set directly).
+	if err := loadDotEnv(".env"); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return Config{}, err
+	}
+
+	cfg := Config{
+		DatabaseURL: os.Getenv("DATABASE_URL"),
+		Port:        getEnv("PORT", "8080"),
+		CORSOrigin:  getEnv("CORS_ORIGIN", "http://localhost:5173"), // Vite's default dev port
+	}
+	if cfg.DatabaseURL == "" {
+		return Config{}, errors.New("DATABASE_URL is not set (check backend/.env)")
+	}
+	return cfg, nil
+}
+
+// getEnv returns the variable's value, or fallback when it is empty.
+func getEnv(key, fallback string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return fallback
+}
+
+// loadDotEnv is a tiny .env parser: one KEY=VALUE per line,
+// blank lines and lines starting with # are ignored.
+// Variables that are already set in the real environment are NOT overwritten.
+func loadDotEnv(path string) error {
+	f, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+
+	scanner := bufio.NewScanner(f)
+	for scanner.Scan() {
+		line := strings.TrimSpace(scanner.Text())
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		// Split on the FIRST "=" only: the Neon URL itself contains "=" (?sslmode=require).
+		key, value, found := strings.Cut(line, "=")
+		if !found {
+			continue
+		}
+		key = strings.TrimSpace(key)
+		value = strings.Trim(strings.TrimSpace(value), `"'`) // allow KEY="value"
+		if _, alreadySet := os.LookupEnv(key); !alreadySet {
+			os.Setenv(key, value)
+		}
+	}
+	return scanner.Err()
+}
