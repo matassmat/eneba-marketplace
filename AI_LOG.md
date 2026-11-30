@@ -182,3 +182,9 @@ Me: plan OK; copy the three font files; Register → /login until auth is OK; **
 ### What the AI did
 
 Steam doesn't generate the portrait `library_600x900` cover for DLCs (only for full games). Phantom Liberty now uses the base Cyberpunk 2077 cover (app 1091500), a URL that already passed `checkimages`, with a comment in `seed.sql` explaining why. Same fix as the earlier Phantom Liberty banner. Re-run `go run ./cmd/seed` and `go run ./cmd/checkimages`.
+
+### Follow-up (me)
+
+> `checkimages`: 27 OK, 0 BROKEN.
+
+All product and banner images verified on my machine.
