@@ -188,3 +188,19 @@ Steam doesn't generate the portrait `library_600x900` cover for DLCs (only for f
 > `checkimages`: 27 OK, 0 BROKEN.
 
 All product and banner images verified on my machine.
+
+---
+
+## Session 3 — 2026-12-01: Deployment check (Render + Vercel)
+
+### Prompt (me)
+
+> I'm setting up Render for the backend and Vercel for the website. Check the settings:
+> Render: branch main, root directory `backend/`, env vars: database url and cors origin.
+> Vercel: root directory `frontend`, preset Vite, output `dist`, env `VITE_API_URL` = my Render URL.
+
+### What the AI did
+
+- Checked the code against the settings: the server reads `PORT` (Render sets it) and listens on all interfaces; a missing `.env` is fine; env names must be exactly `DATABASE_URL` and `CORS_ORIGIN`.
+- **Added `frontend/vercel.json`** with a rewrite of every path to `/index.html`. Without it, refreshing `/store`, `/product/...` or `/cart` on Vercel (or opening a shared filtered link) returns Vercel's 404, because React Router handles those URLs in the browser and there is no real file at that path.
+- Pointed out the value rules: `CORS_ORIGIN` = the exact Vercel URL (https, no trailing slash, only one origin, so Vercel preview URLs will be blocked); `VITE_API_URL` = the Render URL with https and no trailing slash; `VITE_` vars are baked in at build time, so redeploy Vercel after changing it. Render build/start commands: `go build -o app .` / `./app`. Free Render instances sleep (first request ~30–60 s).
