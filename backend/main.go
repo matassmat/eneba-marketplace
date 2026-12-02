@@ -32,6 +32,9 @@ func main() {
 	mux.HandleFunc("GET /api/products", products.List)
 	mux.HandleFunc("GET /api/products/{slug}", products.Get)
 
+	filters := &handlers.FilterHandler{DB: pool}
+	mux.HandleFunc("GET /api/filters", filters.Get)
+
 	// Every request goes through CORS first, then to the mux.
 	handler := middleware.CORS(cfg.CORSOrigin, mux)
 
