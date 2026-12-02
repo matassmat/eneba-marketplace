@@ -85,6 +85,15 @@
   accent-color: var(--color-accent);
 }
 
+.optionSkeleton {
+  height: 16px;
+}
+
+.optionsError {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+}
+
 .priceInputs {
   display: flex;
   align-items: center;

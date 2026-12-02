@@ -51,3 +51,10 @@ export interface Banner {
   link_url: string
   position: number
 }
+
+// Values the store filters can offer (GET /api/filters).
+export interface FilterOptions {
+  platforms: string[]
+  regions: string[]
+  types: string[]
+}

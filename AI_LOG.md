@@ -232,3 +232,18 @@ I asked how the query should look. AI suggested one row with three subqueries: `
 - **Seed:** every offer sells 0–3 of its 5 keys (window function `row_number() OVER (PARTITION BY offer_id)`); one **paid order + order_item per sold key** (linked via a fake unique `stripe_session_id = 'cs_test_seed_<key id>'`), so every sold key belongs to an order (checked: 99 sold keys, 99 orders, 99 items, 0 orphans). Banners: links fixed to `/product/<slug>`, banner 1 wide image, banners 2–4 portrait covers, banner 5 inactive.
 - **Frontend:** `api/useApi.ts` (per-block data/error/loading/retry, AbortController, derived loading); `pages/HomePage/` = `HomePage`, `HeroBanners` (first banner large with title/subtitle/"Shop now", others as tall tiles; phone: tiles swipe sideways), `ProductRow` (5 visible cards, horizontal scroll, "See all" → `/store?sort=bestselling` / `/store?sort=discount`), `BlockError` (message + Try again); pulsing `.skeleton` placeholders (still for reduced-motion users). `/` → HomePage, logo → `/`, store dropdown has the two new sorts.
 - **Tested:** endpoints vs. a SQL cross-check; full browser test; **isolation:** deals forced to 500 → hero and best sellers still render, Deals shows the error, "Try again" recovers; banners network failure → rows still render; slow bestsellers → skeleton while deals are already shown; phone width; no JS errors. Fixed from screenshots: banner fallback showed the title twice (hidden the placeholder text inside banners), hero text aligned with the page content.
+
+---
+
+## Session 5 — 2026-12-02: Store filters from /api/filters, then auth plan
+
+### Prompt (me)
+
+> Homepage works. Make the store filters use my /api/filters endpoint instead of the hard-coded lists. You do it.
+> Then: accounts and wishlist (register/login with bcrypt + 7-day JWT, protected order history now and checkout later with redirect back after login, generic "Invalid email or password", header shows email + Log out, wishlist heart on the product page + "My wishlist" page, Eneba-style login/register pages). Show a plan first with the endpoints, and explain where the token is stored in the browser and why (frontend and backend are on different domains).
+
+### What the AI did (filters)
+
+- `types.ts`: `FilterOptions`; `client.ts`: `fetchFilters()`.
+- `Filters.tsx`: removed the hard-coded `PLATFORMS` / `REGIONS` / `TYPES`; the options come from `useApi(fetchFilters)` with their own loading skeleton and error + "Try again". The price filter doesn't depend on the endpoint, so it always works. Filter logic (URL params, onChange) unchanged.
+- Tested in the browser: options come from the API (GOG, PSN, Steam, Xbox Live / EUROPE, GLOBAL / DLC, Game, Gift card), filtering and deep links still work; with /api/filters forced to 500 the products and price filter still work and retry recovers; no JS errors.

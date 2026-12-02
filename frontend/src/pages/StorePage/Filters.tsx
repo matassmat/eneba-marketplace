@@ -1,14 +1,13 @@
 // Left sidebar of the store: platform, region, type and price range.
 // It doesn't keep the filters itself: it reads them from the URL params it gets
 // and reports changes with onChange, and StorePage writes them to the URL.
+// The choices (platforms, regions, types) come from GET /api/filters, so a new
+// platform in the database appears here without changing the frontend.
 import { useState, type FormEvent } from 'react'
+import { fetchFilters } from '../../api/client.ts'
+import { useApi } from '../../api/useApi.ts'
 import { typeLabel } from '../../utils/format.ts'
 import styles from './StorePage.module.css'
-
-// The backend has no "list all platforms" endpoint yet, so the choices match the seed data.
-const PLATFORMS = ['Steam', 'GOG', 'Xbox Live', 'PSN']
-const REGIONS = ['GLOBAL', 'EUROPE']
-const TYPES = ['game', 'dlc', 'gift_card']
 
 interface Props {
   params: URLSearchParams
@@ -28,6 +27,10 @@ export default function Filters({ params, onChange, onClear }: Props) {
   // button and always shows the panel on wider screens).
   const [open, setOpen] = useState(false)
 
+  // Own loading/error state: if /api/filters fails, the product list and the
+  // price filter still work, only these three groups show an error.
+  const options = useApi(fetchFilters)
+
   const hasFilters = ['search', 'platform', 'region', 'type', 'min_price', 'max_price', 'sort'].some((k) =>
     params.has(k),
   )
@@ -46,16 +49,37 @@ export default function Filters({ params, onChange, onClear }: Props) {
         </button>
       </div>
 
-      <FilterGroup title="Platform" name="platform" options={PLATFORMS} params={params} onChange={onChange} />
-      <FilterGroup title="Region" name="region" options={REGIONS} params={params} onChange={onChange} />
-      <FilterGroup
-        title="Type"
-        name="type"
-        options={TYPES}
-        labels={typeLabel}
-        params={params}
-        onChange={onChange}
-      />
+      {options.loading && (
+        <div className={styles.group} aria-busy="true" aria-label="Loading filters">
+          {[1, 2, 3, 4, 5].map((i) => (
+            <div key={i} className={`${styles.optionSkeleton} skeleton`} />
+          ))}
+        </div>
+      )}
+
+      {options.error && (
+        <div className={styles.group} role="alert">
+          <span className={styles.optionsError}>Couldn't load filters.</span>
+          <button className="btn-secondary" onClick={options.retry}>
+            Try again
+          </button>
+        </div>
+      )}
+
+      {options.data && (
+        <>
+          <FilterGroup title="Platform" name="platform" options={options.data.platforms} params={params} onChange={onChange} />
+          <FilterGroup title="Region" name="region" options={options.data.regions} params={params} onChange={onChange} />
+          <FilterGroup
+            title="Type"
+            name="type"
+            options={options.data.types}
+            labels={typeLabel}
+            params={params}
+            onChange={onChange}
+          />
+        </>
+      )}
 
       {/* key: a fresh form when the URL prices change (e.g. "Clear all"). */}
       <PriceFilter key={`${minFromUrl}-${maxFromUrl}`} initialMin={minFromUrl} initialMax={maxFromUrl} onChange={onChange} />
