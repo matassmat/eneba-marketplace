@@ -1,0 +1,140 @@
+/* Full-width hero (like Eneba): large banner that stretches + fixed-width tiles. */
+.hero {
+  display: flex;
+  height: 340px;
+  margin-bottom: var(--space-6);
+}
+
+.large {
+  flex: 1;
+  min-width: 0;
+}
+
+.tiles {
+  display: flex;
+}
+
+.tile {
+  width: 200px;
+  flex-shrink: 0;
+}
+
+/* ---------- One banner ---------- */
+.banner {
+  position: relative;
+  display: block;
+  height: 100%;
+  overflow: hidden;
+}
+
+/* The image fills the box. Two classes (.banner .image) beat ProductImage's own
+   5:7 aspect-ratio rule, so the banner can have any shape. */
+.banner .image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  object-fit: cover;
+  transition: transform 0.3s;
+}
+
+.banner .image > span {
+  display: none; /* fallback placeholder: the overlay already shows the title */
+}
+
+.banner:hover .image {
+  transform: scale(1.03);
+}
+
+/* Dark gradient so white text stays readable on any image. */
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+}
+
+.large .overlay {
+  align-items: center;
+  /* Line the text up with the page content (the centered 1200px container),
+     even though the banner itself is full width. max() keeps at least 20px. */
+  padding: 0 var(--space-5) 0 max(var(--space-5), calc((100vw - var(--container-width)) / 2 + var(--space-5)));
+  background: linear-gradient(90deg, rgba(31, 10, 77, 0.9) 0%, rgba(31, 10, 77, 0.4) 45%, transparent 70%);
+}
+
+.largeText {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  max-width: 420px;
+}
+
+.largeText h2 {
+  font-size: 40px;
+  font-weight: var(--font-weight-black);
+  line-height: 1.1;
+}
+
+.largeText p {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-search);
+  font-weight: var(--font-weight-semibold);
+}
+
+.largeText :global(.btn-primary) {
+  padding: 0 var(--space-6);
+}
+
+.tile .overlay {
+  justify-content: center;
+  padding: var(--space-4) var(--space-3);
+  background: linear-gradient(0deg, rgba(31, 10, 77, 0.9) 0%, transparent 45%);
+}
+
+.tileTitle {
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-black);
+  line-height: 1.2;
+  text-align: center;
+}
+
+.errorWrap {
+  margin-top: var(--space-5);
+  margin-bottom: var(--space-6);
+}
+
+/* Tablets: narrower tiles. */
+@media (max-width: 1000px) {
+  .tile {
+    width: 150px;
+  }
+  .largeText h2 {
+    font-size: var(--font-size-h2);
+  }
+}
+
+/* Phones: large banner on top, tiles in a row you can swipe sideways. */
+@media (max-width: 640px) {
+  .hero {
+    flex-direction: column;
+    height: auto;
+  }
+  .large {
+    height: 220px;
+    flex: none;
+  }
+  .tiles {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .tile {
+    width: 140px;
+    height: 200px;
+  }
+  .largeText p {
+    font-size: var(--font-size-sm);
+  }
+}

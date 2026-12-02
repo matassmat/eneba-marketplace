@@ -135,6 +135,19 @@ WHERE offer_id = (
     LIMIT 1
 );
 
+-- Past sales, so the "Best sellers" block has data: every offer sells 0-3 of its
+-- 5 keys (deterministic: (offer id * 7) % 4). row_number() numbers the keys
+-- 1..5 inside each offer, and we mark the first N of them as sold.
+UPDATE keys SET status = 'sold'
+WHERE id IN (
+    SELECT id FROM (
+        SELECT k.id, k.offer_id,
+               row_number() OVER (PARTITION BY k.offer_id ORDER BY k.id) AS n
+        FROM keys k
+    ) numbered
+    WHERE n <= (offer_id * 7) % 4
+);
+
 -- ---------- Users ----------
 -- Every demo user's password is: password123 (bcrypt hash, cost 10)
 INSERT INTO users (email, password_hash) VALUES
@@ -143,6 +156,29 @@ INSERT INTO users (email, password_hash) VALUES
 ('carol@example.com', '$2a$10$mJVLr8y9tggZbX3WidE7Lu/8rYsAxHGK.nhJ0xxPhDG7dCXF1B766'),
 ('dave@example.com',  '$2a$10$mJVLr8y9tggZbX3WidE7Lu/8rYsAxHGK.nhJ0xxPhDG7dCXF1B766'),
 ('eve@example.com',   '$2a$10$mJVLr8y9tggZbX3WidE7Lu/8rYsAxHGK.nhJ0xxPhDG7dCXF1B766');
+
+-- ---------- Orders (past purchases) ----------
+-- Every sold key belongs to a paid order, exactly like after a real checkout,
+-- so the data stays consistent. To keep it simple: one order per sold key.
+-- Buyer = one of the 5 users (ids are 1..5 thanks to RESTART IDENTITY),
+-- date = spread over the last 30 days.
+-- stripe_session_id gets a fake, unique value 'cs_test_seed_<key id>'; step 2
+-- uses it to find which order belongs to which key.
+INSERT INTO orders (user_id, total_cents, status, stripe_session_id, created_at)
+SELECT 1 + k.id % 5,
+       o.price_cents,
+       'paid',
+       'cs_test_seed_' || k.id,
+       now() - (k.id % 30) * interval '1 day'
+FROM keys k
+JOIN offers o ON o.id = k.offer_id
+WHERE k.status = 'sold';
+
+-- Step 2: one order_item per order, pointing to the sold key and its offer.
+INSERT INTO order_items (order_id, offer_id, price_cents, key_id)
+SELECT ord.id, k.offer_id, ord.total_cents, k.id
+FROM orders ord
+JOIN keys k ON ord.stripe_session_id = 'cs_test_seed_' || k.id;
 
 -- ---------- Wishlists ----------
 -- Each (user, product) pair has a ~35% chance to be wishlisted.
@@ -153,11 +189,18 @@ CROSS JOIN products p
 WHERE random() < 0.35;
 
 -- ---------- Banners ----------
--- Wide "library_hero" images from the same Steam CDN look good in a carousel.
+-- The homepage hero shows the first active banner (by position) large and the
+-- rest as tall tiles, so banner 1 uses a wide "library_hero" image and the
+-- tiles use portrait covers. The last banner is inactive: the API must hide it.
+-- link_url = a frontend route (/product/<slug>).
 INSERT INTO banners (title, subtitle, image_url, link_url, position, active) VALUES
 ('Elden Ring', 'Rise, Tarnished. Now up to 40% off',
- 'https://cdn.akamai.steamstatic.com/steam/apps/1245620/library_hero.jpg', '/products/elden-ring-steam-key-global', 1, true),
+ 'https://cdn.akamai.steamstatic.com/steam/apps/1245620/library_hero.jpg', '/product/elden-ring-steam-key-global', 1, true),
 ('Baldur''s Gate 3', 'Game of the Year at the best price',
- 'https://cdn.akamai.steamstatic.com/steam/apps/1086940/library_hero.jpg', '/products/baldurs-gate-3-steam-key-global', 2, true),
+ 'https://cdn.akamai.steamstatic.com/steam/apps/1086940/library_600x900.jpg', '/product/baldurs-gate-3-steam-key-global', 2, true),
 ('Cyberpunk 2077: Phantom Liberty', 'The spy-thriller expansion is here',
- 'https://cdn.akamai.steamstatic.com/steam/apps/1091500/library_hero.jpg', '/products/cyberpunk-2077-phantom-liberty-steam-key-global', 3, true);
+ 'https://cdn.akamai.steamstatic.com/steam/apps/1091500/library_600x900.jpg', '/product/cyberpunk-2077-phantom-liberty-steam-key-global', 3, true),
+('Hogwarts Legacy', 'Your wizarding adventure starts here',
+ 'https://cdn.akamai.steamstatic.com/steam/apps/990080/library_600x900.jpg', '/product/hogwarts-legacy-steam-key-europe', 4, true),
+('Hades', 'Old summer sale banner (inactive, must not be shown)',
+ 'https://cdn.akamai.steamstatic.com/steam/apps/1145360/library_600x900.jpg', '/product/hades-steam-key-global', 5, false);

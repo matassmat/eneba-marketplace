@@ -204,3 +204,31 @@ All product and banner images verified on my machine.
 - Checked the code against the settings: the server reads `PORT` (Render sets it) and listens on all interfaces; a missing `.env` is fine; env names must be exactly `DATABASE_URL` and `CORS_ORIGIN`.
 - **Added `frontend/vercel.json`** with a rewrite of every path to `/index.html`. Without it, refreshing `/store`, `/product/...` or `/cart` on Vercel (or opening a shared filtered link) returns Vercel's 404, because React Router handles those URLs in the browser and there is no real file at that path.
 - Pointed out the value rules: `CORS_ORIGIN` = the exact Vercel URL (https, no trailing slash, only one origin, so Vercel preview URLs will be blocked); `VITE_API_URL` = the Render URL with https and no trailing slash; `VITE_` vars are baked in at build time, so redeploy Vercel after changing it. Render build/start commands: `go build -o app .` / `./app`. Free Render instances sleep (first request ~30–60 s).
+
+---
+
+## Session 4 — 2026-12-02: Homepage (+ my own GET /api/filters)
+
+### Prompt (me)
+
+> Homepage. The PDF says each block gets its content from its own backend endpoint and nothing is hardcoded in the frontend.
+> Backend, one endpoint per block: active banners ordered by position; bestsellers (top 10 by sold keys); top 10 in-stock products with the biggest discount (reuse the product card JSON shape).
+> Frontend: `/` becomes the homepage. Hero: one large banner + smaller ones on the side, like Eneba. Best sellers and Deals rows of product cards, each with a "See all" outline button to /store. Each block fetches its own endpoint with its own loading and error state, so the page doesn't break if one part breaks.
+> Don't change store/product/cart logic, no new library. I'll write GET /api/filters myself. Show a short plan first, and give improvement ideas.
+
+### AI plan → my answers
+
+Plan: `home.go` with 3 endpoints reusing the store query; seed sales data; fix banner links (`/products/...` → the real route `/product/...`); portrait tiles; `useApi` hook; HeroBanners + ProductRow; isolation test. Questions + ideas.
+Me: seed option B (fake paid orders + order_items for the sold keys); yes to a 4th active + 1 inactive banner; use `/api/home/banners|bestsellers|deals`; yes to `sort=bestselling`, `sort=discount` and Cache-Control; skip the sections endpoint and 30-day sales.
+
+### Side quest: my GET /api/filters
+
+I asked how the query should look. AI suggested one row with three subqueries: `COALESCE((SELECT array_agg(DISTINCT platform ORDER BY platform) FROM products), '{}')` (and the same for region/type), explained DISTINCT / array_agg / ORDER BY inside the aggregate / why COALESCE (so an empty table gives `[]`, not `null`), and why not `SELECT DISTINCT platform, region, type` (that gives combinations). I wrote the handler; the AI compiled it in a throw-away copy and ran it against a seeded DB (`{"platforms":["GOG","PSN","Steam","Xbox Live"],...}`, empty table → `[]`) and suggested doc comments, the `main.go` lines and an optional Cache-Control. My push hadn't reached GitHub (rejected because `main` had a newer commit) → fix: `git pull` then `git push`. The AI placed its `main.go` lines so the merge is conflict-free (checked with a 3-way merge simulation: 0 conflicts).
+
+### What the AI did
+
+- **`products.go`:** two shared SQL expressions, `soldCount` (sold keys per product) and `discount` (`(original − from) / original`, float, NULL-safe), and two new whitelisted sorts `bestselling` and `discount`.
+- **New `handlers/home.go`:** `GET /api/home/banners` (active, by position), `GET /api/home/bestsellers` (sold > 0, by sold count), `GET /api/home/deals` (in stock and from price < original, by discount), LIMIT 10. Bestsellers/deals reuse `productColumns + productFrom + scanSummary`, so the JSON and the from-price/stock rules are identical to the store. `Cache-Control: public, max-age=60` on successful responses only.
+- **Seed:** every offer sells 0–3 of its 5 keys (window function `row_number() OVER (PARTITION BY offer_id)`); one **paid order + order_item per sold key** (linked via a fake unique `stripe_session_id = 'cs_test_seed_<key id>'`), so every sold key belongs to an order (checked: 99 sold keys, 99 orders, 99 items, 0 orphans). Banners: links fixed to `/product/<slug>`, banner 1 wide image, banners 2–4 portrait covers, banner 5 inactive.
+- **Frontend:** `api/useApi.ts` (per-block data/error/loading/retry, AbortController, derived loading); `pages/HomePage/` = `HomePage`, `HeroBanners` (first banner large with title/subtitle/"Shop now", others as tall tiles; phone: tiles swipe sideways), `ProductRow` (5 visible cards, horizontal scroll, "See all" → `/store?sort=bestselling` / `/store?sort=discount`), `BlockError` (message + Try again); pulsing `.skeleton` placeholders (still for reduced-motion users). `/` → HomePage, logo → `/`, store dropdown has the two new sorts.
+- **Tested:** endpoints vs. a SQL cross-check; full browser test; **isolation:** deals forced to 500 → hero and best sellers still render, Deals shows the error, "Try again" recovers; banners network failure → rows still render; slow bestsellers → skeleton while deals are already shown; phone width; no JS errors. Fixed from screenshots: banner fallback showed the title twice (hidden the placeholder text inside banners), hero text aligned with the page content.

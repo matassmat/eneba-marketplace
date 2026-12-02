@@ -1,5 +1,5 @@
 // All calls to the Go backend live here, so pages never build URLs themselves.
-import type { ProductDetail, ProductPage } from './types.ts'
+import type { Banner, ProductDetail, ProductPage, ProductSummary } from './types.ts'
 
 // Set VITE_API_URL in .env.local to point somewhere else (e.g. a deployed API).
 const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8080'
@@ -24,4 +24,18 @@ export function fetchProducts(query: URLSearchParams, signal?: AbortSignal) {
 
 export function fetchProduct(slug: string, signal?: AbortSignal) {
   return getJSON<ProductDetail>(`/api/products/${encodeURIComponent(slug)}`, signal)
+}
+
+// ---------- Homepage blocks: one endpoint each ----------
+
+export function fetchBanners(signal?: AbortSignal) {
+  return getJSON<Banner[]>('/api/home/banners', signal)
+}
+
+export function fetchBestsellers(signal?: AbortSignal) {
+  return getJSON<ProductSummary[]>('/api/home/bestsellers', signal)
+}
+
+export function fetchDeals(signal?: AbortSignal) {
+  return getJSON<ProductSummary[]>('/api/home/deals', signal)
 }

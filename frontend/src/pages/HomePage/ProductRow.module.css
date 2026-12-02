@@ -1,0 +1,74 @@
+.section {
+  margin-bottom: var(--space-7);
+}
+
+.title {
+  margin-bottom: var(--space-5);
+  font-size: var(--font-size-h2);
+  font-weight: var(--font-weight-bold);
+}
+
+/* One row, 5 cards visible at full width, the rest reachable by scrolling sideways.
+   Each column is exactly 1/5 of the width minus the 4 gaps between 5 cards. */
+.row {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: calc((100% - 4 * var(--space-5)) / 5);
+  gap: var(--space-5);
+  overflow-x: auto;
+  scroll-snap-type: x mandatory; /* stop exactly at a card edge */
+  padding-bottom: var(--space-2);
+}
+
+.row > * {
+  scroll-snap-align: start;
+}
+
+.seeAll {
+  display: flex;
+  justify-content: center;
+  margin-top: var(--space-5);
+}
+
+.seeAll a {
+  width: 194px;
+}
+
+.empty {
+  color: var(--color-text-secondary);
+}
+
+/* ---------- Loading skeleton cards ---------- */
+.skeletonCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-bottom: var(--space-4);
+  background: var(--color-card);
+}
+
+.skeletonImage {
+  aspect-ratio: 5 / 7;
+}
+
+.skeletonLine {
+  height: 12px;
+  margin: 0 15px;
+}
+
+.short {
+  width: 50%;
+}
+
+@media (max-width: 1000px) {
+  .row {
+    grid-auto-columns: calc((100% - 2 * var(--space-5)) / 3);
+  }
+}
+
+@media (max-width: 640px) {
+  .row {
+    grid-auto-columns: 45%;
+    gap: var(--space-3);
+  }
+}

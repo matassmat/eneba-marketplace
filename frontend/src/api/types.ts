@@ -41,3 +41,13 @@ export interface ProductDetail extends ProductSummary {
   publisher: string
   offers: Offer[]
 }
+
+// One homepage banner (GET /api/home/banners). link_url is a frontend route.
+export interface Banner {
+  id: number
+  title: string
+  subtitle: string
+  image_url: string
+  link_url: string
+  position: number
+}

@@ -25,7 +25,7 @@ export default function Header() {
     <header className={styles.header}>
       {/* Row 1: logo, search, cart, login */}
       <div className={`container ${styles.top}`}>
-        <Link to="/store" className={styles.logo} aria-label="eneba home">
+        <Link to="/" className={styles.logo} aria-label="eneba home">
           {/* Original logo: a CSS gradient blob + text wordmark. */}
           <span className={styles.logoMark} aria-hidden="true" />
           eneba

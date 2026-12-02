@@ -16,6 +16,8 @@ const SORT_OPTIONS = [
   { value: 'price_asc', label: 'Price: low to high' },
   { value: 'price_desc', label: 'Price: high to low' },
   { value: 'newest', label: 'Newest' },
+  { value: 'bestselling', label: 'Best selling' },
+  { value: 'discount', label: 'Biggest discount' },
 ]
 
 // The last finished request: which query it was for, and its data or error.
