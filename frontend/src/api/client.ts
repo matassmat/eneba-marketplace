@@ -1,19 +1,66 @@
 // All calls to the Go backend live here, so pages never build URLs themselves.
-import type { Banner, FilterOptions, ProductDetail, ProductPage, ProductSummary } from './types.ts'
+import type {
+  AuthResponse,
+  Banner,
+  FilterOptions,
+  Order,
+  ProductDetail,
+  ProductPage,
+  ProductSummary,
+  User,
+  WishlistChange,
+} from './types.ts'
 
 // Set VITE_API_URL in .env.local to point somewhere else (e.g. a deployed API).
 const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8080'
 
-// getJSON fetches a path and returns the parsed JSON, or throws an Error with
-// the backend's {"error": "..."} message. `signal` lets a page cancel a request
-// that is no longer needed (e.g. the user changed a filter before it finished).
-async function getJSON<T>(path: string, signal?: AbortSignal): Promise<T> {
-  const res = await fetch(API_URL + path, { signal })
+// An Error that also remembers the HTTP status (e.g. 401, 409).
+export class ApiError extends Error {
+  status: number
+  constructor(message: string, status: number) {
+    super(message)
+    this.status = status
+  }
+}
+
+interface RequestOptions {
+  signal?: AbortSignal // lets a page cancel a request that is no longer needed
+  method?: string // default GET
+  body?: unknown // sent as JSON
+  token?: string | null // login token -> "Authorization: Bearer <token>" header
+}
+
+// AuthContext registers a function here that logs the user out. It runs when a
+// request that SENT a token gets 401 (token expired, invalid, or user deleted).
+let onUnauthorized: (() => void) | null = null
+export function setUnauthorizedHandler(handler: (() => void) | null) {
+  onUnauthorized = handler
+}
+
+// request sends one API call and returns the parsed JSON, or throws an ApiError
+// with the backend's {"error": "..."} message.
+async function request<T>(path: string, { signal, method = 'GET', body, token }: RequestOptions = {}): Promise<T> {
+  const headers: Record<string, string> = {}
+  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  if (token) headers['Authorization'] = `Bearer ${token}`
+
+  const res = await fetch(API_URL + path, {
+    method,
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body),
+    signal,
+  })
   if (!res.ok) {
-    const body = await res.json().catch(() => null)
-    throw new Error(body?.error ?? `Request failed (${res.status})`)
+    const data = await res.json().catch(() => null)
+    if (res.status === 401 && token) onUnauthorized?.()
+    throw new ApiError(data?.error ?? `Request failed (${res.status})`, res.status)
   }
   return res.json() as Promise<T>
+}
+
+// Short form for the public GET calls below.
+function getJSON<T>(path: string, signal?: AbortSignal): Promise<T> {
+  return request<T>(path, { signal })
 }
 
 // The store page's URL query (?platform=steam&page=2...) uses exactly the same
@@ -22,8 +69,9 @@ export function fetchProducts(query: URLSearchParams, signal?: AbortSignal) {
   return getJSON<ProductPage>(`/api/products?${query.toString()}`, signal)
 }
 
-export function fetchProduct(slug: string, signal?: AbortSignal) {
-  return getJSON<ProductDetail>(`/api/products/${encodeURIComponent(slug)}`, signal)
+// With a token the response also says whether the product is in MY wishlist.
+export function fetchProduct(slug: string, signal?: AbortSignal, token?: string | null) {
+  return request<ProductDetail>(`/api/products/${encodeURIComponent(slug)}`, { signal, token })
 }
 
 // Platforms, regions and types for the store filters.
@@ -43,4 +91,38 @@ export function fetchBestsellers(signal?: AbortSignal) {
 
 export function fetchDeals(signal?: AbortSignal) {
   return getJSON<ProductSummary[]>('/api/home/deals', signal)
+}
+
+// ---------- Accounts ----------
+
+export function loginRequest(email: string, password: string) {
+  return request<AuthResponse>('/api/auth/login', { method: 'POST', body: { email, password } })
+}
+
+export function registerRequest(email: string, password: string) {
+  return request<AuthResponse>('/api/auth/register', { method: 'POST', body: { email, password } })
+}
+
+export function fetchMe(token: string, signal?: AbortSignal) {
+  return request<User>('/api/auth/me', { token, signal })
+}
+
+// ---------- Wishlist (login required) ----------
+
+export function fetchWishlist(token: string, signal?: AbortSignal) {
+  return request<ProductSummary[]>('/api/wishlist', { token, signal })
+}
+
+export function addToWishlist(token: string, productId: number) {
+  return request<WishlistChange>(`/api/wishlist/${productId}`, { method: 'PUT', token })
+}
+
+export function removeFromWishlist(token: string, productId: number) {
+  return request<WishlistChange>(`/api/wishlist/${productId}`, { method: 'DELETE', token })
+}
+
+// ---------- Orders (login required) ----------
+
+export function fetchOrders(token: string, signal?: AbortSignal) {
+  return request<Order[]>('/api/orders', { token, signal })
 }

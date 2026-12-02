@@ -14,6 +14,7 @@ type Config struct {
 	DatabaseURL string // Postgres connection string (Neon)
 	Port        string // HTTP port, e.g. "8080"
 	CORSOrigin  string // frontend origin allowed to call the API
+	JWTSecret   []byte // key that signs login tokens (JWT); checked in main.go (only the API needs it)
 }
 
 // Load reads .env (if it exists) and then builds a Config from env variables.
@@ -27,10 +28,12 @@ func Load() (Config, error) {
 		DatabaseURL: os.Getenv("DATABASE_URL"),
 		Port:        getEnv("PORT", "8080"),
 		CORSOrigin:  getEnv("CORS_ORIGIN", "http://localhost:5173"), // Vite's default dev port
+		JWTSecret:   []byte(os.Getenv("JWT_SECRET")),
 	}
 	if cfg.DatabaseURL == "" {
 		return Config{}, errors.New("DATABASE_URL is not set (check backend/.env)")
 	}
+
 	return cfg, nil
 }
 

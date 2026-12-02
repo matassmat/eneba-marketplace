@@ -39,6 +39,7 @@ export interface Offer {
 export interface ProductDetail extends ProductSummary {
   description: string
   publisher: string
+  in_wishlist: boolean // true only when logged in and wishlisted
   offers: Offer[]
 }
 
@@ -57,4 +58,42 @@ export interface FilterOptions {
   platforms: string[]
   regions: string[]
   types: string[]
+}
+
+// ---------- Accounts ----------
+
+export interface User {
+  id: number
+  email: string
+}
+
+export interface AuthResponse {
+  token: string
+  user: User
+}
+
+// Answer to wishlist add/remove.
+export interface WishlistChange {
+  in_wishlist: boolean
+  wishlist_count: number
+}
+
+// ---------- Orders ----------
+
+export interface OrderItem {
+  id: number
+  product_slug: string
+  product_name: string
+  image_url: string
+  seller_name: string
+  price_cents: number
+  key_code: string | null // only for paid orders
+}
+
+export interface Order {
+  id: number
+  status: 'pending' | 'paid' | 'cancelled'
+  total_cents: number
+  created_at: string // ISO date-time
+  items: OrderItem[]
 }

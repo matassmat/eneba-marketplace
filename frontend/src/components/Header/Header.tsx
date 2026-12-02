@@ -1,8 +1,10 @@
 // Two-row header shown on every page:
 // row 1 = logo, search, cart with item count, login/register; row 2 = category links.
-import { useState, type FormEvent } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router'
+import { startTransition, useState, type FormEvent } from 'react'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
+import { useAuth } from '../../auth/AuthContext.tsx'
 import { useCart } from '../../cart/CartContext.tsx'
+import { loginUrl, safeRedirect } from '../../utils/redirect.ts'
 import styles from './Header.module.css'
 
 // Category strip links. They only open the store with existing filters
@@ -18,8 +20,29 @@ const NAV_LINKS = [
 
 export default function Header() {
   const { count } = useCart()
+  const { user, logout } = useAuth()
+  const navigate = useNavigate()
+  const location = useLocation()
   const [searchParams] = useSearchParams()
   const urlSearch = searchParams.get('search') ?? ''
+
+  // Log in / Register send you back to the page you were on. On the login or
+  // register page itself, keep the redirect that is already in the URL
+  // (otherwise switching between the two would forget where to go back to).
+  const onAuthPage = location.pathname === '/login' || location.pathname === '/register'
+  const here = onAuthPage ? safeRedirect(searchParams.get('redirect')) : location.pathname + location.search
+  const redirectQuery = loginUrl(here).slice('/login'.length) // "?redirect=..."
+
+  // Log out and go home. Both updates run in ONE transition, so React applies
+  // them in the same render. Otherwise React would first render the current
+  // page without a user, and on /orders or /wishlist RequireAuth would
+  // redirect to /login before the navigation to "/" happens.
+  function handleLogout() {
+    startTransition(() => {
+      logout()
+      navigate('/')
+    })
+  }
 
   return (
     <header className={styles.header}>
@@ -36,6 +59,14 @@ export default function Header() {
         <SearchForm key={urlSearch} initial={urlSearch} />
 
         <nav className={styles.actions}>
+          {user && (
+            <Link to="/wishlist" className={styles.iconButton} aria-label="My wishlist" title="My wishlist">
+              {/* heart outline icon */}
+              <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6">
+                <path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z" strokeLinejoin="round" />
+              </svg>
+            </Link>
+          )}
           <Link to="/cart" className={styles.iconButton} aria-label={`Cart, ${count} items`}>
             {/* shopping cart outline icon */}
             <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6">
@@ -45,12 +76,25 @@ export default function Header() {
             </svg>
             {count > 0 && <span className={styles.badge}>{count}</span>}
           </Link>
-          <div className={styles.auth}>
-            {/* Both go to /login until the auth step. */}
-            <Link to="/login">Log in</Link>
-            <span aria-hidden="true">|</span>
-            <Link to="/login">Register</Link>
-          </div>
+          {user ? (
+            <div className={styles.auth}>
+              <span className={styles.email} title={user.email}>
+                {user.email}
+              </span>
+              <span aria-hidden="true">|</span>
+              <Link to="/orders">Orders</Link>
+              <span aria-hidden="true">|</span>
+              <button className={styles.logout} onClick={handleLogout}>
+                Log out
+              </button>
+            </div>
+          ) : (
+            <div className={styles.auth}>
+              <Link to={`/login${redirectQuery}`}>Log in</Link>
+              <span aria-hidden="true">|</span>
+              <Link to={`/register${redirectQuery}`}>Register</Link>
+            </div>
+          )}
         </nav>
       </div>
 

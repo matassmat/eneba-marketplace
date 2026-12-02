@@ -11,6 +11,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/matassmat/eneba-marketplace/backend/internal/middleware"
 )
 
 // ProductHandler groups the product endpoints and holds what they need (the DB pool).
@@ -40,6 +41,7 @@ type ProductDetail struct {
 	ProductSummary
 	Description string  `json:"description"`
 	Publisher   string  `json:"publisher"`
+	InWishlist  bool    `json:"in_wishlist"` // in the logged-in user's wishlist (false if not logged in)
 	Offers      []Offer `json:"offers"`
 }
 
@@ -237,6 +239,8 @@ func (h *ProductHandler) List(w http.ResponseWriter, r *http.Request) {
 func (h *ProductHandler) Get(w http.ResponseWriter, r *http.Request) {
 	slug := r.PathValue("slug") // {slug} from the route pattern in main.go
 	ctx := r.Context()
+	// Set by OptionalAuth when a valid token was sent; 0 = anonymous (no user has id 0).
+	userID, _ := middleware.UserID(ctx)
 
 	// 1) The product itself (same columns as the list + description, publisher).
 	var p ProductDetail
@@ -246,14 +250,15 @@ func (h *ProductHandler) Get(w http.ResponseWriter, r *http.Request) {
 		       (SELECT MIN(price_cents) FROM offers WHERE product_id = p.id AND `+inStock+`) AS from_price_cents,
 		       (SELECT COUNT(*) FROM offers WHERE product_id = p.id AND `+inStock+`) AS offer_count,
 		       (SELECT COUNT(*) FROM wishlists WHERE product_id = p.id) AS wishlist_count,
-		       p.description, p.publisher
+		       p.description, p.publisher,
+		       EXISTS (SELECT 1 FROM wishlists WHERE product_id = p.id AND user_id = $2) AS in_wishlist
 		FROM products p
-		WHERE p.slug = $1`, slug,
+		WHERE p.slug = $1`, slug, userID,
 	).Scan(
 		&p.ID, &p.Slug, &p.Name, &p.Type, &p.Platform, &p.Region, &p.Genres, &p.ImageURL,
 		&p.ReleaseDate, &p.OriginalPriceCents,
 		&p.FromPriceCents, &p.OfferCount, &p.WishlistCount,
-		&p.Description, &p.Publisher,
+		&p.Description, &p.Publisher, &p.InWishlist,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		writeError(w, http.StatusNotFound, "product not found")

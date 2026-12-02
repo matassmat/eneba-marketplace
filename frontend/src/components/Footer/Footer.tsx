@@ -25,7 +25,9 @@ const COLUMNS = [
     title: 'Account',
     links: [
       { label: 'Log in', to: '/login' },
-      { label: 'Register', to: '/login' },
+      { label: 'Register', to: '/register' },
+      { label: 'My wishlist', to: '/wishlist' },
+      { label: 'My orders', to: '/orders' },
       { label: 'Cart', to: '/cart' },
     ],
   },

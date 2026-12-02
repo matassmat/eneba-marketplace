@@ -72,6 +72,34 @@
   color: var(--color-text-secondary);
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-semibold);
+  transition: color 0.15s, background 0.15s;
+}
+
+.wishlist:hover:not(:disabled) {
+  color: var(--color-text);
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.wishlist:disabled {
+  cursor: wait;
+}
+
+/* In my wishlist: filled yellow heart. */
+.wishlistActive {
+  color: var(--color-accent);
+}
+
+.wishlistWrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.wishlistError {
+  color: var(--color-accent);
+  font-size: var(--font-size-xxs);
+  font-weight: var(--font-weight-black);
 }
 
 .features {

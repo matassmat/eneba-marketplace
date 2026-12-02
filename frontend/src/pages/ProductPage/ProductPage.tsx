@@ -1,8 +1,10 @@
 // /product/:slug: Eneba-style 3-column layout (cover | title + features | featured offer)
 // followed by every seller's offer with "Add to cart".
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router'
-import { fetchProduct } from '../../api/client.ts'
+import { Link, useLocation, useNavigate, useParams } from 'react-router'
+import { addToWishlist, fetchProduct, removeFromWishlist } from '../../api/client.ts'
+import { useAuth } from '../../auth/AuthContext.tsx'
+import { loginUrl } from '../../utils/redirect.ts'
 import type { Offer, ProductDetail } from '../../api/types.ts'
 import { useCart } from '../../cart/CartContext.tsx'
 import ProductImage from '../../components/ProductImage/ProductImage.tsx'
@@ -11,18 +13,20 @@ import styles from './ProductPage.module.css'
 
 export default function ProductPage() {
   const { slug = '' } = useParams() // the :slug part of the URL
+  const { token } = useAuth()
   // The last finished request and which slug it was for.
   const [result, setResult] = useState<{ slug: string; product?: ProductDetail; error?: string } | null>(null)
 
   useEffect(() => {
     const controller = new AbortController()
-    fetchProduct(slug, controller.signal)
+    // With the token, the response also says if it's in MY wishlist (in_wishlist).
+    fetchProduct(slug, controller.signal, token)
       .then((product) => setResult({ slug, product }))
       .catch((err: Error) => {
         if (err.name !== 'AbortError') setResult({ slug, error: err.message })
       })
     return () => controller.abort()
-  }, [slug])
+  }, [slug, token]) // reload after login/logout so in_wishlist is right
 
   // Only use a result that belongs to the slug in the URL right now;
   // otherwise (first load, or navigating to another product) we are loading.
@@ -73,13 +77,11 @@ export default function ProductPage() {
         <div className={styles.main}>
           <div className={styles.titleRow}>
             <h1>{product.name}</h1>
-            {/* Ribbon-shaped wishlist counter */}
-            <div className={styles.wishlist} title="People who have this on their wishlist">
-              <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6">
-                <path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z" strokeLinejoin="round" />
-              </svg>
-              <span>{product.wishlist_count}</span>
-            </div>
+            {/* key: start fresh when the product (or its wishlist data) is reloaded */}
+            <WishlistButton
+              key={`${product.id}-${product.in_wishlist}-${product.wishlist_count}`}
+              product={product}
+            />
           </div>
 
           <ul className={styles.features}>
@@ -187,6 +189,57 @@ export default function ProductPage() {
           <p className={styles.description}>{product.description}</p>
         </section>
       )}
+    </div>
+  )
+}
+
+// Ribbon-shaped heart button: adds/removes the product from MY wishlist and
+// shows how many people have it. Logged out -> go to login and come back here.
+function WishlistButton({ product }: { product: ProductDetail }) {
+  const { token } = useAuth()
+  const navigate = useNavigate()
+  const location = useLocation()
+  const [state, setState] = useState({ inWishlist: product.in_wishlist, count: product.wishlist_count })
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
+
+  async function toggle() {
+    if (!token) {
+      navigate(loginUrl(location.pathname))
+      return
+    }
+    setBusy(true)
+    setFailed(false)
+    try {
+      const res = state.inWishlist
+        ? await removeFromWishlist(token, product.id)
+        : await addToWishlist(token, product.id)
+      // Use the server's answer (it also has the new total count).
+      setState({ inWishlist: res.in_wishlist, count: res.wishlist_count })
+    } catch {
+      setFailed(true) // keep the old state, show a hint
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const label = state.inWishlist ? 'Remove from wishlist' : 'Add to wishlist'
+  return (
+    <div className={styles.wishlistWrap}>
+      <button
+        className={`${styles.wishlist} ${state.inWishlist ? styles.wishlistActive : ''}`}
+        onClick={toggle}
+        disabled={busy}
+        aria-pressed={state.inWishlist}
+        aria-label={`${label} (${state.count} ${state.count === 1 ? 'person has' : 'people have'} it)`}
+        title={label}
+      >
+        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill={state.inWishlist ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.6">
+          <path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z" strokeLinejoin="round" />
+        </svg>
+        <span>{state.count}</span>
+      </button>
+      {failed && <span className={styles.wishlistError} role="alert">Try again</span>}
     </div>
   )
 }

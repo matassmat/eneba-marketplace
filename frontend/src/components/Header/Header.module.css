@@ -119,6 +119,24 @@
   white-space: nowrap;
 }
 
+.email {
+  overflow: hidden;
+  max-width: 200px;
+  text-overflow: ellipsis; /* very long emails end with "..." */
+}
+
+/* Looks like the links next to it. */
+.logout {
+  padding: 0;
+  border: none;
+  background: none;
+  font-weight: var(--font-weight-semibold);
+}
+
+.logout:hover {
+  color: var(--color-accent);
+}
+
 .auth a,
 .iconButton {
   transition: color 0.25s;
@@ -190,5 +208,20 @@
   }
   .search input {
     font-size: var(--font-size-md);
+  }
+  /* Phones: no room for the email; Orders and Log out stay. */
+  .email,
+  .email + span {
+    display: none;
+  }
+  .actions {
+    gap: var(--space-1);
+  }
+  .iconButton {
+    width: 36px;
+  }
+  .auth {
+    gap: 6px;
+    font-size: var(--font-size-xs);
   }
 }
