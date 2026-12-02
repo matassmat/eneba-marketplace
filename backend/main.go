@@ -33,6 +33,9 @@ func main() {
 	mux.HandleFunc("GET /api/products", products.List)
 	mux.HandleFunc("GET /api/products/{slug}", products.Get)
 
+	filters := &handlers.FilterHandler{DB: pool}
+	mux.HandleFunc("GET /api/filters", filters.Get)
+
 	// Homepage blocks: one endpoint per block, grouped under /api/home/.
 	mux.HandleFunc("GET /api/home/banners", home.Banners)
 	mux.HandleFunc("GET /api/home/bestsellers", home.Bestsellers)
