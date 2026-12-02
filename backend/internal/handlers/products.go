@@ -84,6 +84,16 @@ SELECT p.id, p.slug, p.name, p.type, p.platform, p.region, p.genres, p.image_url
        o.from_price_cents, o.offer_count,
        (SELECT COUNT(*) FROM wishlists w WHERE w.product_id = p.id) AS wishlist_count`
 
+// How many keys of this product were sold (over all its offers).
+// Used by ?sort=bestselling and by the homepage bestsellers block.
+const soldCount = `(SELECT COUNT(*) FROM keys k JOIN offers so ON so.id = k.offer_id
+    WHERE so.product_id = p.id AND k.status = 'sold')`
+
+// Discount of the "from price" vs. the original price, 0..1 (0.45 = 45% off).
+// ::float8 avoids integer division (59/100 would be 0); NULLIF avoids dividing by 0.
+// It is NULL when nothing is in stock. Used by ?sort=discount and the deals block.
+const discount = `((p.original_price_cents - o.from_price_cents)::float8 / NULLIF(p.original_price_cents, 0))`
+
 // Pagination defaults and limit (a cap stops ?page_size=1000000).
 const (
 	defaultPageSize = 20
@@ -95,14 +105,17 @@ const (
 var sortOptions = map[string]string{
 	// Every option ends with p.id so rows with equal values always come in the
 	// same order; otherwise a product could appear on two pages or on none.
-	"price_asc":  "o.from_price_cents ASC NULLS LAST, p.id",
-	"price_desc": "o.from_price_cents DESC NULLS LAST, p.id",
-	"newest":     "p.release_date DESC NULLS LAST, p.id",
+	"price_asc":   "o.from_price_cents ASC NULLS LAST, p.id",
+	"price_desc":  "o.from_price_cents DESC NULLS LAST, p.id",
+	"newest":      "p.release_date DESC NULLS LAST, p.id",
+	"bestselling": soldCount + " DESC, p.id",
+	"discount":    discount + " DESC NULLS LAST, p.id",
 }
 
 // List handles GET /api/products
 // Query params (all optional): search, platform, region, type, min_price, max_price
-// (prices in cents, compared to the "from price"), sort = price_asc | price_desc | newest,
+// (prices in cents, compared to the "from price"),
+// sort = price_asc | price_desc | newest | bestselling | discount,
 // page (default 1), page_size (default 20, max 100).
 func (h *ProductHandler) List(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
@@ -181,7 +194,7 @@ func (h *ProductHandler) List(w http.ResponseWriter, r *http.Request) {
 	case sortParam != "":
 		orderBy, ok := sortOptions[sortParam]
 		if !ok {
-			writeError(w, http.StatusBadRequest, "sort must be one of: price_asc, price_desc, newest")
+			writeError(w, http.StatusBadRequest, "sort must be one of: price_asc, price_desc, newest, bestselling, discount")
 			return
 		}
 		sql += "\nORDER BY " + orderBy
