@@ -269,3 +269,30 @@ Me: bcrypt via `golang.org/x/crypto/bcrypt` yes; **JWT via the `golang-jwt` libr
   3. "1 people have it" → "1 person has it".
   4. Phone header wrapped when logged in → smaller icons/links on small screens.
 - I asked mid-way whether things were really tested (account creation, purchases). Answer: API tested with curl, then the full browser click-through above; there are no real purchases yet because checkout is the next step (orders shown come from the seed).
+
+---
+
+## Session 6 — 2026-12-04: Checkout with Stripe (test mode)
+
+### Prompt (me)
+
+> Last big step: checkout with Stripe in test mode. Show a plan first. A logged-in user clicks Checkout and pays on Stripe's test page. When checkout starts the keys are reserved so nobody else can buy them; abandoned/expired payments put them back on sale (~10 min). The order only becomes paid and keys only get delivered when Stripe confirms via webhook, not when the user lands on the success page. The backend re-checks prices and stock, never trusts the cart. After paying: success page with keys, and the order in My orders. Use the official stripe library. Tell me what to set up in the Stripe dashboard, which keys go in .env and on Render, and how to test webhooks locally.
+
+### AI plan → my answers
+
+Plan: `POST /api/checkout` (transaction: validate, reserve with `FOR UPDATE SKIP LOCKED`, pending order with DB prices, then Stripe session), signed `POST /api/stripe/webhook` (completed → paid + sold, expired → cancelled + released, idempotent), `POST /api/checkout/cancel`, a cleanup safety net, `GET /api/orders/by-session/{id}`, success page that polls. The AI pointed out that Stripe payment pages can't expire sooner than 30 minutes, so a 10-minute reservation could let someone pay for keys already resold.
+Me: **30 minutes**; a separate **`FRONTEND_URL`** (CORS_ORIGIN may become a list); limits OK; **don't make the API refuse to start without Stripe keys** (Render redeploys on push and the site would go down), only checkout should answer "payments not configured"; refund on a cancelled order = just log it; no emails, keys shown on the page and always in My orders.
+
+### What the AI did
+
+- **Library:** `github.com/stripe/stripe-go/v87` v87.2.0 (newest major; needs Go 1.24, so the project stays on Go 1.25). Found that the library rejects webhook events from another Stripe API version by default (its train is `endive`); an older account would never get orders marked paid → enabled `IgnoreAPIVersionMismatch` and read only the stable fields (session id, client_reference_id, payment_status) from the raw JSON. Signature and 5-minute timestamp checks stay on.
+- **Config:** `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `FRONTEND_URL` are optional; without them the API starts (warning in the log) and checkout/webhook answer 503 "Payments are not configured".
+- **`internal/payments`:** a small `Gateway` interface (CreateSession, ExpireSession) + the real Stripe implementation (price_data from DB prices, EUR, product images, `expires_at` = 30 min, `client_reference_id` = order id, customer email).
+- **`handlers/reservations.go`:** `reserveOrder` (one transaction; DB prices; `FOR UPDATE SKIP LOCKED`; any shortage → rollback + list of problems), `markOrderPaid` (only from the webhook; idempotent; logs `REFUND NEEDED` if a payment arrives for a cancelled order), `cancelOrder` + `releaseOrderKeys` (keys back to available **and unlinked** from the cancelled order's items — otherwise the UNIQUE index on `order_items.key_id` would block those keys forever), `ReleaseExpiredReservations` (30 min + 5 min grace; runs every minute and before each checkout).
+- **`handlers/checkout.go`:** `Create` (limits 20 lines / 1–10 each / no duplicates; 409 with `problems`; Stripe failure → release + 502), `Cancel` (own pending order only; expires the Stripe session first, releases only if that worked), `Webhook`.
+- **`orders.go`:** shared `load()` for My orders and `GET /api/orders/by-session/{id}` (own orders only, keys only when paid).
+- **Frontend:** cart Checkout (logged out → login → back to cart; 409 → cart fixed to real stock with a message; `?cancelled=` → cancel call + notice; "Prices and stock are confirmed at checkout"); `/checkout/success` polls every 2 s (max ~60 s) and shows keys only once the webhook made the order paid, then empties the cart; `OrderCard` component shared with My orders; cart functions made stable with `useCallback` (+ `limitToStock`).
+- **Tested** with a throw-away copy of the backend where the gateway is a fake and a debug route sends **signed** webhooks (library test helper), because api.stripe.com is blocked in the AI's sandbox:
+  - API: no keys → site up, checkout 503; fake price in body ignored (total from DB); pending order hides keys; too many → 409 and nothing reserved; validation 400s; no token 401; forged/wrong-secret webhooks 400; paid event with an OLDER API version accepted → paid + keys sold; repeated event no change; other user can't see/cancel; cancel releases and the same key can be bought again; expired webhook; payment for cancelled order → `REFUND NEEDED`; unpaid completion stays pending; cleanup releases 36-min-old, keeps 29-min-old; Stripe down → 502 + released; 5 races for the last key → exactly one winner each time.
+  - Browser: logged-out checkout → login → back; redirect to payment page (keys 5 → 3); success page "Confirming…" until the webhook arrives, then keys, cart emptied; same keys in My orders; cancel notice + order cancelled; 409 fixes the cart (and "+" is capped at the real stock after a fix found in the screenshot); no JS errors.
+- README: "Payments (Stripe test mode)" section (flow, env vars, dashboard webhook, local CLI).

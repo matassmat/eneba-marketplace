@@ -97,3 +97,16 @@ export interface Order {
   created_at: string // ISO date-time
   items: OrderItem[]
 }
+
+// ---------- Checkout ----------
+
+export interface CheckoutResponse {
+  checkout_url: string // Stripe's hosted payment page
+  order_id: number
+}
+
+// One entry of the "problems" list in a 409 from POST /api/checkout.
+export interface StockProblem {
+  offer_id: number
+  available: number // 0 = sold out (or the offer no longer exists)
+}

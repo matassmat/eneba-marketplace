@@ -5,11 +5,13 @@ import (
 	"context"
 	"log"
 	"net/http"
+	"time"
 
 	"github.com/matassmat/eneba-marketplace/backend/internal/config"
 	"github.com/matassmat/eneba-marketplace/backend/internal/db"
 	"github.com/matassmat/eneba-marketplace/backend/internal/handlers"
 	"github.com/matassmat/eneba-marketplace/backend/internal/middleware"
+	"github.com/matassmat/eneba-marketplace/backend/internal/payments"
 )
 
 func main() {
@@ -34,6 +36,34 @@ func main() {
 	authH := &handlers.AuthHandler{DB: pool, Secret: cfg.JWTSecret}
 	wishlist := &handlers.WishlistHandler{DB: pool}
 	orders := &handlers.OrderHandler{DB: pool}
+
+	// Payments are optional: without Stripe keys the site still works and
+	// only checkout answers "Payments are not configured".
+	checkout := &handlers.CheckoutHandler{
+		DB:            pool,
+		WebhookSecret: cfg.StripeWebhookSecret,
+		FrontendURL:   cfg.FrontendURL,
+	}
+	if cfg.StripeSecretKey != "" {
+		checkout.Payments = payments.NewStripe(cfg.StripeSecretKey)
+	} else {
+		log.Print("STRIPE_SECRET_KEY not set: checkout is disabled")
+	}
+	if cfg.StripeWebhookSecret == "" {
+		log.Print("STRIPE_WEBHOOK_SECRET not set: payments can't be confirmed")
+	}
+
+	// Safety net: every minute, give back keys of payments that were abandoned
+	// and whose "expired" webhook never arrived.
+	go func() {
+		for range time.Tick(time.Minute) {
+			if n, err := handlers.ReleaseExpiredReservations(context.Background(), pool); err != nil {
+				log.Printf("release expired reservations: %v", err)
+			} else if n > 0 {
+				log.Printf("released %d expired reservation(s)", n)
+			}
+		}
+	}()
 
 	// Wrappers that check the "Authorization: Bearer <token>" header first.
 	requireAuth := func(h http.HandlerFunc) http.HandlerFunc { return middleware.RequireAuth(cfg.JWTSecret, h) }
@@ -63,6 +93,13 @@ func main() {
 	mux.HandleFunc("DELETE /api/wishlist/{productId}", requireAuth(wishlist.Remove))
 
 	mux.HandleFunc("GET /api/orders", requireAuth(orders.List))
+	mux.HandleFunc("GET /api/orders/by-session/{sessionId}", requireAuth(orders.BySession))
+
+	// Checkout. The webhook has no login: Stripe calls it, and it's protected
+	// by the Stripe-Signature check instead.
+	mux.HandleFunc("POST /api/checkout", requireAuth(checkout.Create))
+	mux.HandleFunc("POST /api/checkout/cancel", requireAuth(checkout.Cancel))
+	mux.HandleFunc("POST /api/stripe/webhook", checkout.Webhook)
 
 	// Every request goes through CORS first, then to the mux.
 	handler := middleware.CORS(cfg.CORSOrigin, mux)

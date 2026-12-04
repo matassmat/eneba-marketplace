@@ -122,6 +122,41 @@
   font-weight: var(--font-weight-black);
 }
 
+.note {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+}
+
+.checkout {
+  height: 44px;
+}
+
+.notice,
+.error,
+.cancelled {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--font-size-sm);
+}
+
+.notice,
+.error {
+  border-left: 3px solid var(--color-accent);
+  background: rgba(0, 0, 0, 0.2);
+}
+
+.notice ul {
+  margin: var(--space-2) 0;
+  padding-left: var(--space-4);
+}
+
+.cancelled {
+  margin-bottom: var(--space-5);
+  border-left: 3px solid var(--color-region);
+  background: var(--color-card);
+}
+
 @media (max-width: 860px) {
   .layout {
     grid-template-columns: 1fr;

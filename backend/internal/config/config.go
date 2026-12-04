@@ -15,6 +15,12 @@ type Config struct {
 	Port        string // HTTP port, e.g. "8080"
 	CORSOrigin  string // frontend origin allowed to call the API
 	JWTSecret   []byte // key that signs login tokens (JWT); checked in main.go (only the API needs it)
+
+	// Payments (Stripe). Optional: when missing, the site still runs and only
+	// checkout answers "Payments are not configured".
+	StripeSecretKey     string // sk_test_... from the Stripe dashboard
+	StripeWebhookSecret string // whsec_... (dashboard endpoint, or `stripe listen` locally)
+	FrontendURL         string // where Stripe sends the buyer back, e.g. https://my-app.vercel.app
 }
 
 // Load reads .env (if it exists) and then builds a Config from env variables.
@@ -29,6 +35,10 @@ func Load() (Config, error) {
 		Port:        getEnv("PORT", "8080"),
 		CORSOrigin:  getEnv("CORS_ORIGIN", "http://localhost:5173"), // Vite's default dev port
 		JWTSecret:   []byte(os.Getenv("JWT_SECRET")),
+
+		StripeSecretKey:     os.Getenv("STRIPE_SECRET_KEY"),
+		StripeWebhookSecret: os.Getenv("STRIPE_WEBHOOK_SECRET"),
+		FrontendURL:         strings.TrimRight(getEnv("FRONTEND_URL", "http://localhost:5173"), "/"),
 	}
 	if cfg.DatabaseURL == "" {
 		return Config{}, errors.New("DATABASE_URL is not set (check backend/.env)")

@@ -1,17 +1,87 @@
-// /cart: what's in the cart (from localStorage), change quantity, remove, total.
-// Checkout comes in the Stripe step.
-import { Link } from 'react-router'
+// /cart: what's in the cart (from localStorage), change quantity, remove, total,
+// and Checkout -> Stripe's payment page.
+import { useEffect, useState } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router'
+import { ApiError, cancelCheckout, startCheckout } from '../../api/client.ts'
+import type { StockProblem } from '../../api/types.ts'
+import { useAuth } from '../../auth/AuthContext.tsx'
 import { useCart } from '../../cart/CartContext.tsx'
 import ProductImage from '../../components/ProductImage/ProductImage.tsx'
 import { formatPrice } from '../../utils/format.ts'
+import { loginUrl } from '../../utils/redirect.ts'
 import styles from './CartPage.module.css'
 
 export default function CartPage() {
-  const { items, count, totalCents, setQuantity, removeItem } = useCart()
+  const { items, count, totalCents, setQuantity, limitToStock, removeItem } = useCart()
+  const { user, token } = useAuth()
+  const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [changes, setChanges] = useState<string[]>([]) // what we fixed after a 409
+
+  // Stripe's "back" link brings the buyer here as /cart?cancelled=<session id>.
+  // Tell the backend, so it closes that payment page and gives the keys back.
+  const cancelledSession = searchParams.get('cancelled')
+  useEffect(() => {
+    if (!cancelledSession || !token) return
+    cancelCheckout(token, cancelledSession).catch(() => {
+      // Not critical: if this fails, the keys come back when the session expires.
+    })
+  }, [cancelledSession, token])
+
+  async function handleCheckout() {
+    if (!user || !token) {
+      navigate(loginUrl('/cart')) // log in first, then come back to the cart
+      return
+    }
+    setBusy(true)
+    setError(null)
+    setChanges([])
+    try {
+      // Only ids and quantities: the backend uses its own prices and stock.
+      const res = await startCheckout(
+        token,
+        items.map((i) => ({ offer_id: i.offerId, quantity: i.quantity })),
+      )
+      window.location.assign(res.checkout_url) // leave our site for Stripe's payment page
+    } catch (err) {
+      setBusy(false)
+      const problems = (err instanceof ApiError && err.status === 409
+        ? (err.details as { problems?: StockProblem[] } | null)?.problems
+        : undefined) ?? []
+      if (problems.length > 0) {
+        // Not enough keys: fix the cart to what's really available, and say what changed.
+        const messages: string[] = []
+        for (const p of problems) {
+          const item = items.find((i) => i.offerId === p.offer_id)
+          if (!item) continue
+          if (p.available === 0) {
+            removeItem(p.offer_id)
+            messages.push(`${item.productName} (${item.sellerName}) is sold out and was removed.`)
+          } else {
+            limitToStock(p.offer_id, p.available)
+            messages.push(`${item.productName} (${item.sellerName}): only ${p.available} left, quantity changed.`)
+          }
+        }
+        setChanges(messages)
+      } else {
+        setError(err instanceof Error ? err.message : 'Checkout failed')
+      }
+    }
+  }
+
+  const cancelledNotice = cancelledSession && (
+    <p className={styles.cancelled} role="status">
+      Payment cancelled. Nothing was charged, and your items are still in the cart.
+    </p>
+  )
 
   if (items.length === 0) {
     return (
       <div className={`container ${styles.empty}`}>
+        {cancelledNotice}
         <h1>Your cart is empty</h1>
         <p>Find something you like in the store.</p>
         <Link to="/store" className="btn-primary">
@@ -24,6 +94,7 @@ export default function CartPage() {
   return (
     <div className={`container ${styles.page}`}>
       <h1 className={styles.title}>Cart ({count})</h1>
+      {cancelledNotice}
 
       <div className={styles.layout}>
         <ul className={styles.items}>
@@ -76,8 +147,27 @@ export default function CartPage() {
             <span>Total</span>
             <span className={styles.total}>{formatPrice(totalCents)}</span>
           </div>
-          <button className="btn-primary" disabled title="Checkout comes in the Stripe step">
-            Checkout (coming soon)
+          <p className={styles.note}>Prices and stock are confirmed at checkout.</p>
+
+          {changes.length > 0 && (
+            <div className={styles.notice} role="alert">
+              <strong>Your cart was updated:</strong>
+              <ul>
+                {changes.map((m) => (
+                  <li key={m}>{m}</li>
+                ))}
+              </ul>
+              Please check it and try again.
+            </div>
+          )}
+          {error && (
+            <p className={styles.error} role="alert">
+              {error}
+            </p>
+          )}
+
+          <button className={`btn-primary ${styles.checkout}`} onClick={handleCheckout} disabled={busy}>
+            {busy ? 'Redirecting to payment…' : user ? 'Checkout' : 'Log in to check out'}
           </button>
         </aside>
       </div>

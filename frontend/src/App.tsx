@@ -10,6 +10,7 @@ import MessagePage from './pages/MessagePage/MessagePage.tsx'
 import AuthPage from './pages/AuthPage/AuthPage.tsx'
 import WishlistPage from './pages/WishlistPage/WishlistPage.tsx'
 import OrdersPage from './pages/OrdersPage/OrdersPage.tsx'
+import CheckoutSuccessPage from './pages/CheckoutSuccessPage/CheckoutSuccessPage.tsx'
 import RequireAuth from './components/RequireAuth.tsx'
 
 export default function App() {
@@ -24,9 +25,10 @@ export default function App() {
           <Route path="/cart" element={<CartPage />} />
           <Route path="/login" element={<AuthPage mode="login" />} />
           <Route path="/register" element={<AuthPage mode="register" />} />
-          {/* Pages that need login (checkout will be added here too). */}
+          {/* Pages that need login. */}
           <Route path="/wishlist" element={<RequireAuth><WishlistPage /></RequireAuth>} />
           <Route path="/orders" element={<RequireAuth><OrdersPage /></RequireAuth>} />
+          <Route path="/checkout/success" element={<RequireAuth><CheckoutSuccessPage /></RequireAuth>} />
           <Route path="*" element={<MessagePage title="Page not found" text="This page doesn't exist." />} />
         </Routes>
       </main>

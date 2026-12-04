@@ -23,3 +23,39 @@ in the `Authorization: Bearer <token>` header.
 Nothing stops someone from trying many passwords quickly (bcrypt makes each try
 slow, but not impossible). Improvement: limit failed logins, e.g. at most 5 per
 minute per IP address and per email, and answer `429 Too Many Requests` after that.
+
+## Payments (Stripe test mode)
+
+Checkout uses Stripe Checkout in **test mode** (no real money). Without Stripe keys
+the site still works; only checkout answers "Payments are not configured".
+
+**How a purchase works**
+1. `POST /api/checkout` (logged in) re-reads prices and stock from the database,
+   reserves the keys for 30 minutes (`FOR UPDATE SKIP LOCKED`, so two buyers never
+   get the same key), creates a `pending` order and a Stripe Checkout Session.
+2. The buyer pays on Stripe's page (test card `4242 4242 4242 4242`).
+3. Stripe calls `POST /api/stripe/webhook` (signature-checked). Only this marks the
+   order `paid` and the keys `sold`; then the keys appear on the success page and in
+   My orders.
+4. Abandoned payments: going back from Stripe cancels at once; otherwise Stripe's
+   `checkout.session.expired` webhook (or a cleanup that runs every minute) puts the
+   keys back on sale.
+
+**Environment variables (backend)**
+
+| Variable | Local `.env` | Render |
+|---|---|---|
+| `STRIPE_SECRET_KEY` | `sk_test_...` (Dashboard → Developers → API keys) | same |
+| `STRIPE_WEBHOOK_SECRET` | `whsec_...` printed by `stripe listen` | `whsec_...` of the dashboard webhook endpoint |
+| `FRONTEND_URL` | `http://localhost:5173` | your Vercel URL, no trailing slash |
+
+**Webhook on Render:** Dashboard → Developers → Webhooks → Add endpoint →
+`https://<your-api>.onrender.com/api/stripe/webhook`, events
+`checkout.session.completed` and `checkout.session.expired`.
+
+**Webhooks locally** (Stripe can't reach localhost, the Stripe CLI forwards them):
+
+```bash
+stripe login
+stripe listen --forward-to localhost:8080/api/stripe/webhook
+```

@@ -1,6 +1,7 @@
 // All calls to the Go backend live here, so pages never build URLs themselves.
 import type {
   AuthResponse,
+  CheckoutResponse,
   Banner,
   FilterOptions,
   Order,
@@ -14,12 +15,15 @@ import type {
 // Set VITE_API_URL in .env.local to point somewhere else (e.g. a deployed API).
 const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8080'
 
-// An Error that also remembers the HTTP status (e.g. 401, 409).
+// An Error that also remembers the HTTP status (e.g. 401, 409) and the full
+// JSON body (e.g. the "problems" list of a 409 from checkout).
 export class ApiError extends Error {
   status: number
-  constructor(message: string, status: number) {
+  details: unknown
+  constructor(message: string, status: number, details?: unknown) {
     super(message)
     this.status = status
+    this.details = details
   }
 }
 
@@ -53,7 +57,7 @@ async function request<T>(path: string, { signal, method = 'GET', body, token }:
   if (!res.ok) {
     const data = await res.json().catch(() => null)
     if (res.status === 401 && token) onUnauthorized?.()
-    throw new ApiError(data?.error ?? `Request failed (${res.status})`, res.status)
+    throw new ApiError(data?.error ?? `Request failed (${res.status})`, res.status, data)
   }
   return res.json() as Promise<T>
 }
@@ -125,4 +129,26 @@ export function removeFromWishlist(token: string, productId: number) {
 
 export function fetchOrders(token: string, signal?: AbortSignal) {
   return request<Order[]>('/api/orders', { token, signal })
+}
+
+export function fetchOrderBySession(token: string, sessionId: string, signal?: AbortSignal) {
+  return request<Order>(`/api/orders/by-session/${encodeURIComponent(sessionId)}`, { token, signal })
+}
+
+// ---------- Checkout (login required) ----------
+
+// Only offer ids and quantities are sent: the backend reads prices and stock
+// from the database itself and never trusts the browser.
+export function startCheckout(token: string, items: { offer_id: number; quantity: number }[]) {
+  return request<CheckoutResponse>('/api/checkout', { method: 'POST', token, body: { items } })
+}
+
+// The buyer came back from Stripe without paying: close that payment page
+// and put the reserved keys back on sale.
+export function cancelCheckout(token: string, sessionId: string) {
+  return request<{ cancelled: boolean }>('/api/checkout/cancel', {
+    method: 'POST',
+    token,
+    body: { session_id: sessionId },
+  })
 }

@@ -1,0 +1,123 @@
+.order {
+  background: var(--color-card);
+}
+
+.orderHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-5);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.orderHeader h2 {
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-black);
+}
+
+.date {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+}
+
+/* Small tag with 2px corners, like Eneba's tags. */
+.status {
+  margin-left: auto;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-tag);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-black);
+  text-transform: uppercase;
+}
+
+.paid {
+  background: var(--color-region);
+  color: var(--color-card);
+}
+
+.pending {
+  background: var(--color-accent);
+  color: var(--color-accent-text);
+}
+
+.cancelled {
+  background: rgba(255, 255, 255, 0.15);
+  color: var(--color-text-secondary);
+}
+
+.total {
+  font-size: var(--font-size-price);
+  font-weight: var(--font-weight-black);
+}
+
+.items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: grid;
+  grid-template-columns: 48px 1fr auto;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-5);
+}
+
+.item + .item {
+  border-top: 1px solid var(--color-border);
+}
+
+.thumb div {
+  padding: 2px;
+  font-size: 8px; /* tiny fallback text in the thumbnail */
+}
+
+.itemInfo {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.itemName {
+  font-weight: var(--font-weight-black);
+}
+
+.itemName:hover {
+  color: var(--color-accent);
+}
+
+.seller {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+}
+
+/* The key: monospace, dashed box, easy to select and copy. */
+.key {
+  padding: var(--space-2) var(--space-3);
+  border: 1px dashed var(--color-region);
+  color: var(--color-text);
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  font-size: var(--font-size-sm);
+  letter-spacing: 1px;
+  user-select: all; /* one click selects the whole key */
+}
+
+.noKey {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+@media (max-width: 640px) {
+  .item {
+    grid-template-columns: 48px 1fr;
+  }
+  .key,
+  .noKey {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+}

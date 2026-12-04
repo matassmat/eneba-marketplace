@@ -2,7 +2,7 @@
 // and saved to localStorage so it survives a page refresh.
 // There is no backend cart: at checkout the items will be sent to /api/checkout,
 // and the backend will re-check prices and stock (never trust prices from the browser).
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 
 export interface CartItem {
   offerId: number // what we buy is an OFFER (seller + price), not a product
@@ -21,6 +21,7 @@ interface CartContextValue {
   totalCents: number
   addItem: (item: Omit<CartItem, 'quantity'>) => void
   setQuantity: (offerId: number, quantity: number) => void
+  limitToStock: (offerId: number, available: number) => void
   removeItem: (offerId: number) => void
   clear: () => void
 }
@@ -53,7 +54,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }
   }, [items])
 
-  function addItem(item: Omit<CartItem, 'quantity'>) {
+  // useCallback keeps the SAME function between renders (they only use the
+  // setItems(current => ...) form, so they need nothing from the render).
+  // Pages can then safely use them inside useEffect without restarting it.
+  const addItem = useCallback((item: Omit<CartItem, 'quantity'>) => {
     setItems((current) => {
       const existing = current.find((i) => i.offerId === item.offerId)
       if (!existing) return [...current, { ...item, quantity: 1 }]
@@ -62,30 +66,39 @@ export function CartProvider({ children }: { children: ReactNode }) {
         i.offerId === item.offerId ? { ...i, stock: item.stock, quantity: Math.min(i.quantity + 1, item.stock) } : i,
       )
     })
-  }
+  }, [])
 
-  function setQuantity(offerId: number, quantity: number) {
+  const setQuantity = useCallback((offerId: number, quantity: number) => {
     setItems((current) =>
       current.map((i) => (i.offerId === offerId ? { ...i, quantity: Math.max(1, Math.min(quantity, i.stock)) } : i)),
     )
-  }
+  }, [])
 
-  function removeItem(offerId: number) {
+  // Checkout found fewer keys than we remembered: store the new stock (so "+"
+  // can't go above it) and lower the quantity if needed.
+  const limitToStock = useCallback((offerId: number, available: number) => {
+    setItems((current) =>
+      current.map((i) =>
+        i.offerId === offerId ? { ...i, stock: available, quantity: Math.min(i.quantity, available) } : i,
+      ),
+    )
+  }, [])
+
+  const removeItem = useCallback((offerId: number) => {
     setItems((current) => current.filter((i) => i.offerId !== offerId))
-  }
+  }, [])
 
-  function clear() {
-    setItems([])
-  }
+  const clear = useCallback(() => setItems([]), [])
 
   const count = items.reduce((sum, i) => sum + i.quantity, 0)
   const totalCents = items.reduce((sum, i) => sum + i.priceCents * i.quantity, 0)
 
-  return (
-    <CartContext.Provider value={{ items, count, totalCents, addItem, setQuantity, removeItem, clear }}>
-      {children}
-    </CartContext.Provider>
+  const value = useMemo(
+    () => ({ items, count, totalCents, addItem, setQuantity, limitToStock, removeItem, clear }),
+    [items, count, totalCents, addItem, setQuantity, limitToStock, removeItem, clear],
   )
+
+  return <CartContext.Provider value={value}>{children}</CartContext.Provider>
 }
 
 // Hook used by components: const { items, addItem } = useCart()
