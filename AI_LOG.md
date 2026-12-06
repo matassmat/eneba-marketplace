@@ -304,3 +304,17 @@ Me: **30 minutes**; a separate **`FRONTEND_URL`** (CORS_ORIGIN may become a list
 ### AI answer
 
 Newer Stripe CLI versions require the event list. Use `stripe listen --events checkout.session.completed,checkout.session.expired,checkout.session.async_payment_succeeded,checkout.session.async_payment_failed --forward-to localhost:8080/api/stripe/webhook` (the four events our webhook handles). "Snapshot" events are the classic full events our code reads; "thin" events are a newer minimal format we don't use. README updated.
+
+### Follow-up (me): bug report
+
+> After a checkout with the test card it brings you to the localhost login page. After logging in it shows error 404. If I open the Vercel link again and log in, the game shows purchased with the code, but the item is also still in the cart.
+
+### AI analysis and fix
+
+- **Cause 1 (config + a bad default):** the success/cancel URLs come from `FRONTEND_URL`, which silently defaulted to `http://localhost:5173`. On Render it wasn't set, so Stripe sent the buyer to localhost. The login token is stored per site (localhost ≠ vercel.app), hence the login; the localhost frontend then asked the *local* backend for the order (likely the 404: that order wasn't there).
+- **Cause 2 (code weakness):** the cart was only emptied by the success page, so if the buyer never reaches it, bought items stay in the cart.
+- The payment itself worked: the webhook marked the order paid and delivered the keys.
+- **Fix backend:** no default for `FRONTEND_URL`; checkout is enabled only when both `STRIPE_SECRET_KEY` and `FRONTEND_URL` are set; the startup log says why it's disabled or where Stripe sends buyers back. `POST /api/checkout` also returns `session_id`.
+- **Fix frontend:** before redirecting to Stripe the cart saves a note `{sessionId, offerIds}` in localStorage (`cart/pendingCheckout.ts`). A new invisible `PendingCheckoutSync` component checks it on every load/login: paid → remove those offers from the cart; cancelled → forget; pending → keep checking. The cancel link and the success page also clear the note.
+- **Tested** (fake-Stripe copy + browser): key set but no FRONTEND_URL → checkout 503 with a clear log line; paid without visiting the success page → bought item removed on the next page load; items added during the payment stay; pending payment changes nothing; cancel keeps the cart; normal success page still works; no JS errors.
+- **To do on Render:** set `FRONTEND_URL` to the Vercel URL.

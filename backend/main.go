@@ -38,16 +38,21 @@ func main() {
 	orders := &handlers.OrderHandler{DB: pool}
 
 	// Payments are optional: without Stripe keys the site still works and
-	// only checkout answers "Payments are not configured".
+	// only checkout answers "Payments are not configured". Checkout needs BOTH
+	// the secret key and FRONTEND_URL (where Stripe sends the buyer back).
 	checkout := &handlers.CheckoutHandler{
 		DB:            pool,
 		WebhookSecret: cfg.StripeWebhookSecret,
 		FrontendURL:   cfg.FrontendURL,
 	}
-	if cfg.StripeSecretKey != "" {
-		checkout.Payments = payments.NewStripe(cfg.StripeSecretKey)
-	} else {
+	switch {
+	case cfg.StripeSecretKey == "":
 		log.Print("STRIPE_SECRET_KEY not set: checkout is disabled")
+	case cfg.FrontendURL == "":
+		log.Print("FRONTEND_URL not set: checkout is disabled (Stripe wouldn't know where to send buyers back)")
+	default:
+		checkout.Payments = payments.NewStripe(cfg.StripeSecretKey)
+		log.Printf("checkout enabled: Stripe sends buyers back to %s", cfg.FrontendURL)
 	}
 	if cfg.StripeWebhookSecret == "" {
 		log.Print("STRIPE_WEBHOOK_SECRET not set: payments can't be confirmed")

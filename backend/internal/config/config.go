@@ -20,7 +20,7 @@ type Config struct {
 	// checkout answers "Payments are not configured".
 	StripeSecretKey     string // sk_test_... from the Stripe dashboard
 	StripeWebhookSecret string // whsec_... (dashboard endpoint, or `stripe listen` locally)
-	FrontendURL         string // where Stripe sends the buyer back, e.g. https://my-app.vercel.app
+	FrontendURL         string // where Stripe sends the buyer back, e.g. https://my-app.vercel.app (no default!)
 }
 
 // Load reads .env (if it exists) and then builds a Config from env variables.
@@ -38,7 +38,9 @@ func Load() (Config, error) {
 
 		StripeSecretKey:     os.Getenv("STRIPE_SECRET_KEY"),
 		StripeWebhookSecret: os.Getenv("STRIPE_WEBHOOK_SECRET"),
-		FrontendURL:         strings.TrimRight(getEnv("FRONTEND_URL", "http://localhost:5173"), "/"),
+		// No default on purpose: a wrong guess (e.g. localhost on Render) would
+		// send paying customers to a page that doesn't exist.
+		FrontendURL: strings.TrimRight(os.Getenv("FRONTEND_URL"), "/"),
 	}
 	if cfg.DatabaseURL == "" {
 		return Config{}, errors.New("DATABASE_URL is not set (check backend/.env)")

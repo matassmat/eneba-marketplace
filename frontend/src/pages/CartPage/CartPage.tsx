@@ -6,6 +6,7 @@ import { ApiError, cancelCheckout, startCheckout } from '../../api/client.ts'
 import type { StockProblem } from '../../api/types.ts'
 import { useAuth } from '../../auth/AuthContext.tsx'
 import { useCart } from '../../cart/CartContext.tsx'
+import { clearPendingCheckout, loadPendingCheckout, savePendingCheckout } from '../../cart/pendingCheckout.ts'
 import ProductImage from '../../components/ProductImage/ProductImage.tsx'
 import { formatPrice } from '../../utils/format.ts'
 import { loginUrl } from '../../utils/redirect.ts'
@@ -26,6 +27,7 @@ export default function CartPage() {
   const cancelledSession = searchParams.get('cancelled')
   useEffect(() => {
     if (!cancelledSession || !token) return
+    if (loadPendingCheckout()?.sessionId === cancelledSession) clearPendingCheckout()
     cancelCheckout(token, cancelledSession).catch(() => {
       // Not critical: if this fails, the keys come back when the session expires.
     })
@@ -45,6 +47,9 @@ export default function CartPage() {
         token,
         items.map((i) => ({ offer_id: i.offerId, quantity: i.quantity })),
       )
+      // Remember what is being paid for, so the cart can be cleaned up later
+      // even if the buyer never comes back to the success page.
+      savePendingCheckout({ sessionId: res.session_id, offerIds: items.map((i) => i.offerId) })
       window.location.assign(res.checkout_url) // leave our site for Stripe's payment page
     } catch (err) {
       setBusy(false)

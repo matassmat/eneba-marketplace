@@ -47,7 +47,11 @@ the site still works; only checkout answers "Payments are not configured".
 |---|---|---|
 | `STRIPE_SECRET_KEY` | `sk_test_...` (Dashboard → Developers → API keys) | same |
 | `STRIPE_WEBHOOK_SECRET` | `whsec_...` printed by `stripe listen` | `whsec_...` of the dashboard webhook endpoint |
-| `FRONTEND_URL` | `http://localhost:5173` | your Vercel URL, no trailing slash |
+| `FRONTEND_URL` | `http://localhost:5173` | your Vercel URL, e.g. `https://my-app.vercel.app` |
+
+Checkout is only enabled when `STRIPE_SECRET_KEY` **and** `FRONTEND_URL` are set
+(there is no default for `FRONTEND_URL`, so buyers are never sent to a wrong site).
+The startup log says either why checkout is disabled or where Stripe sends buyers back.
 
 **Webhook on Render:** Dashboard → Developers → Webhooks → Add endpoint →
 `https://<your-api>.onrender.com/api/stripe/webhook`, events

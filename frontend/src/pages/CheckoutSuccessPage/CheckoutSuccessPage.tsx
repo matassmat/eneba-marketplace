@@ -10,6 +10,7 @@ import { ApiError, fetchOrderBySession } from '../../api/client.ts'
 import type { Order } from '../../api/types.ts'
 import { useAuth } from '../../auth/AuthContext.tsx'
 import { useCart } from '../../cart/CartContext.tsx'
+import { clearPendingCheckout } from '../../cart/pendingCheckout.ts'
 import OrderCard from '../../components/OrderCard/OrderCard.tsx'
 import styles from './CheckoutSuccessPage.module.css'
 
@@ -43,6 +44,7 @@ export default function CheckoutSuccessPage() {
         // Stripe only sends buyers here after a successful payment, so the
         // cart can be emptied (not for a cancelled order: nothing was bought).
         if (order.status !== 'cancelled') clear()
+        if (order.status !== 'pending') clearPendingCheckout() // finished: forget the note
         setState({ order, tries })
         if (order.status === 'pending' && tries < MAX_TRIES) timer = setTimeout(check, POLL_EVERY_MS)
       } catch (err) {

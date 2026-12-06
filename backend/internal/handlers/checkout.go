@@ -114,7 +114,7 @@ func (h *CheckoutHandler) Create(w http.ResponseWriter, r *http.Request) {
 		log.Printf("checkout save session id (order %d): %v", orderID, err)
 	}
 
-	writeJSON(w, http.StatusOK, map[string]any{"checkout_url": session.URL, "order_id": orderID})
+	writeJSON(w, http.StatusOK, map[string]any{"checkout_url": session.URL, "order_id": orderID, "session_id": session.ID})
 }
 
 // Cancel handles POST /api/checkout/cancel {"session_id": "cs_..."} (login

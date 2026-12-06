@@ -12,10 +12,12 @@ import WishlistPage from './pages/WishlistPage/WishlistPage.tsx'
 import OrdersPage from './pages/OrdersPage/OrdersPage.tsx'
 import CheckoutSuccessPage from './pages/CheckoutSuccessPage/CheckoutSuccessPage.tsx'
 import RequireAuth from './components/RequireAuth.tsx'
+import PendingCheckoutSync from './components/PendingCheckoutSync.tsx'
 
 export default function App() {
   return (
     <>
+      <PendingCheckoutSync />
       <Header />
       <main>
         <Routes>

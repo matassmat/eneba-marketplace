@@ -103,6 +103,7 @@ export interface Order {
 export interface CheckoutResponse {
   checkout_url: string // Stripe's hosted payment page
   order_id: number
+  session_id: string // Stripe Checkout Session id (cs_...)
 }
 
 // One entry of the "problems" list in a 409 from POST /api/checkout.
