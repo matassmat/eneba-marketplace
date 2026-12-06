@@ -13,11 +13,13 @@ import OrdersPage from './pages/OrdersPage/OrdersPage.tsx'
 import CheckoutSuccessPage from './pages/CheckoutSuccessPage/CheckoutSuccessPage.tsx'
 import RequireAuth from './components/RequireAuth.tsx'
 import PendingCheckoutSync from './components/PendingCheckoutSync.tsx'
+import ScrollManager from './components/ScrollManager.tsx'
 
 export default function App() {
   return (
     <>
       <PendingCheckoutSync />
+      <ScrollManager />
       <Header />
       <main>
         <Routes>

@@ -5,8 +5,10 @@
 import { fetchBestsellers, fetchDeals } from '../../api/client.ts'
 import HeroBanners from './HeroBanners.tsx'
 import ProductRow from './ProductRow.tsx'
+import { usePageTitle } from '../../utils/usePageTitle.ts'
 
 export default function HomePage() {
+  usePageTitle('Game keys, DLC and gift cards')
   return (
     <>
       <HeroBanners />

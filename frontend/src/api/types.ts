@@ -82,6 +82,7 @@ export interface WishlistChange {
 
 export interface OrderItem {
   id: number
+  offer_id: number
   product_slug: string
   product_name: string
   image_url: string

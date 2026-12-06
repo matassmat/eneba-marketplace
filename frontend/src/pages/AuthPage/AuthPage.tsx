@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router'
 import { useAuth } from '../../auth/AuthContext.tsx'
 import { safeRedirect } from '../../utils/redirect.ts'
+import { usePageTitle } from '../../utils/usePageTitle.ts'
 import styles from './AuthPage.module.css'
 
 export default function AuthPage({ mode }: { mode: 'login' | 'register' }) {
@@ -16,6 +17,7 @@ export default function AuthPage({ mode }: { mode: 'login' | 'register' }) {
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  usePageTitle(mode === 'login' ? 'Log in' : 'Create account')
 
   // Logged in (already, or right after a successful submit): leave this page.
   if (user) return <Navigate to={redirectTo} replace />

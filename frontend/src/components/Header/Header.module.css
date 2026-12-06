@@ -187,7 +187,8 @@
 }
 
 /* Phones/tablets: search goes on its own row under logo + icons. */
-@media (max-width: 860px) {
+/* Up to 1040px (phones and tablets) the logged-in header needs two rows. */
+@media (max-width: 1040px) {
   .top {
     flex-wrap: wrap;
     gap: var(--space-3);

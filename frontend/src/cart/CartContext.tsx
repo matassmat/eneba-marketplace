@@ -45,6 +45,17 @@ export function CartProvider({ children }: { children: ReactNode }) {
   // The function form runs loadCart only once, on the first render.
   const [items, setItems] = useState<CartItem[]>(loadCart)
 
+  // Another tab changed the cart: load its version, so both tabs agree and
+  // neither one overwrites the other's items. (The browser fires "storage"
+  // only in OTHER tabs, and only when the saved text really changed.)
+  useEffect(() => {
+    function onStorage(e: StorageEvent) {
+      if (e.key === STORAGE_KEY) setItems(loadCart())
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [])
+
   // Every time items change, write them to localStorage.
   useEffect(() => {
     try {

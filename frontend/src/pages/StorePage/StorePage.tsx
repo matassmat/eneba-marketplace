@@ -9,6 +9,7 @@ import type { ProductPage } from '../../api/types.ts'
 import ProductCard from '../../components/ProductCard/ProductCard.tsx'
 import Pagination from '../../components/Pagination/Pagination.tsx'
 import Filters from './Filters.tsx'
+import { usePageTitle } from '../../utils/usePageTitle.ts'
 import styles from './StorePage.module.css'
 
 const SORT_OPTIONS = [
@@ -71,6 +72,7 @@ export default function StorePage() {
   }
 
   const search = searchParams.get('search')
+  usePageTitle(search ? `Search: ${search}` : 'Store')
   const totalPages = data ? Math.ceil(data.total / data.page_size) : 0
 
   return (
@@ -99,7 +101,19 @@ export default function StorePage() {
         {error && <p className={styles.message}>Could not load products: {error}</p>}
 
         {!error && data && data.items.length === 0 && !loading && (
-          <p className={styles.message}>No products match these filters.</p>
+          <p className={styles.message}>
+            {data.total > 0 ? (
+              // e.g. ?page=99 when there are only 2 pages
+              <>
+                This page doesn't exist.{' '}
+                <button className="btn-secondary" onClick={() => changePage(1)}>
+                  Go to page 1
+                </button>
+              </>
+            ) : (
+              'No products match these filters.'
+            )}
+          </p>
         )}
 
         {/* While loading new results, keep the old ones visible but faded. */}

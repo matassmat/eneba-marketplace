@@ -96,11 +96,20 @@ const soldCount = `(SELECT COUNT(*) FROM keys k JOIN offers so ON so.id = k.offe
 // It is NULL when nothing is in stock. Used by ?sort=discount and the deals block.
 const discount = `((p.original_price_cents - o.from_price_cents)::float8 / NULLIF(p.original_price_cents, 0))`
 
-// Pagination defaults and limit (a cap stops ?page_size=1000000).
+// Limits for query parameters (a cap stops e.g. ?page_size=1000000).
 const (
 	defaultPageSize = 20
 	maxPageSize     = 100
+	maxPage         = 10000
+	maxPriceCents   = 100_000_000 // 1 million euros, far above any product
+	maxSearchLength = 100
 )
+
+// escapeLike makes \, % and _ normal characters inside a LIKE/ILIKE pattern
+// (used together with ESCAPE '\' in the SQL).
+func escapeLike(s string) string {
+	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(s)
+}
 
 // Allowed ?sort= values. Using a fixed map (instead of putting user input
 // into SQL) prevents SQL injection through the ORDER BY clause.
@@ -132,18 +141,26 @@ func (h *ProductHandler) List(w http.ResponseWriter, r *http.Request) {
 	}
 
 	search := strings.TrimSpace(q.Get("search"))
+	if len(search) > maxSearchLength {
+		writeError(w, http.StatusBadRequest, fmt.Sprintf("search must be at most %d characters", maxSearchLength))
+		return
+	}
 	if search != "" {
-		n := addArg(search)
+		n := addArg(search) // stays $1: the ORDER BY below uses it for relevance
+		// In ILIKE, % and _ are wildcards ("%" alone would match everything).
+		// escapeLike turns them into normal characters for the "contains" match.
+		like := addArg(escapeLike(search))
 		// ILIKE   = simple "contains" match (case-insensitive).
 		// <%      = pg_trgm word similarity: matches even with typos ("witchr" -> "Witcher").
 		// Both can use the trigram GIN index on products.name.
-		where = append(where, fmt.Sprintf("(p.name ILIKE '%%' || %s || '%%' OR %s <%% p.name)", n, n))
+		where = append(where, fmt.Sprintf(`(p.name ILIKE '%%' || %s || '%%' ESCAPE '\' OR %s <%% p.name)`, like, n))
 	}
+	// Exact match, ignoring upper/lower case (not ILIKE, so "%" can't match everything).
 	if v := q.Get("platform"); v != "" {
-		where = append(where, "p.platform ILIKE "+addArg(v))
+		where = append(where, "lower(p.platform) = lower("+addArg(v)+")")
 	}
 	if v := q.Get("region"); v != "" {
-		where = append(where, "p.region ILIKE "+addArg(v))
+		where = append(where, "lower(p.region) = lower("+addArg(v)+")")
 	}
 	if v := q.Get("type"); v != "" {
 		where = append(where, "p.type = "+addArg(v))
@@ -153,17 +170,20 @@ func (h *ProductHandler) List(w http.ResponseWriter, r *http.Request) {
 		if v == "" {
 			continue
 		}
+		// The price column is a 32-bit integer, so bigger numbers would make
+		// Postgres fail (500). Reject them here with a clear 400 instead.
 		cents, err := strconv.ParseInt(v, 10, 64)
-		if err != nil || cents < 0 {
-			writeError(w, http.StatusBadRequest, param+" must be a non-negative integer (cents)")
+		if err != nil || cents < 0 || cents > maxPriceCents {
+			writeError(w, http.StatusBadRequest, fmt.Sprintf("%s must be a whole number of cents from 0 to %d", param, maxPriceCents))
 			return
 		}
 		where = append(where, "o.from_price_cents "+op+" "+addArg(cents))
 	}
 
+	// A cap on page stops (page-1)*page_size from overflowing into a negative OFFSET.
 	page, err := intParam(q.Get("page"), 1)
-	if err != nil || page < 1 {
-		writeError(w, http.StatusBadRequest, "page must be an integer >= 1")
+	if err != nil || page < 1 || page > maxPage {
+		writeError(w, http.StatusBadRequest, fmt.Sprintf("page must be an integer from 1 to %d", maxPage))
 		return
 	}
 	pageSize, err := intParam(q.Get("page_size"), defaultPageSize)

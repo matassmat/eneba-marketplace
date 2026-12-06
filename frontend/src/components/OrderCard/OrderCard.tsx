@@ -46,7 +46,9 @@ export default function OrderCard({ order }: { order: Order }) {
                 {item.key_code}
               </code>
             ) : (
-              <span className={styles.noKey}>Key appears after payment</span>
+              <span className={styles.noKey}>
+                {order.status === 'cancelled' ? 'Not charged' : 'Key appears after payment'}
+              </span>
             )}
           </li>
         ))}

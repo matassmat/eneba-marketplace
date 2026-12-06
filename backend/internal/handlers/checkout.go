@@ -66,6 +66,12 @@ func (h *CheckoutHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// A user who starts a new checkout has given up on any older unpaid one
+	// (e.g. reopened the cart instead of pressing Stripe's back arrow). Close
+	// those first, otherwise their keys look "sold out" to the same user.
+	// This also means one user can hold at most one checkout's worth of keys.
+	h.closeOwnPendingOrders(r, userID)
+
 	orderID, _, reserved, problems, err := reserveOrder(r.Context(), h.DB, userID, lines)
 	if errors.Is(err, errNotEnoughStock) {
 		writeJSON(w, http.StatusConflict, map[string]any{
@@ -115,6 +121,44 @@ func (h *CheckoutHandler) Create(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusOK, map[string]any{"checkout_url": session.URL, "order_id": orderID, "session_id": session.ID})
+}
+
+// closeOwnPendingOrders cancels the user's older unpaid orders. For each one
+// the Stripe page is closed FIRST; only if that works (= it can no longer be
+// paid) are the keys released. If Stripe refuses (e.g. it was just paid), the
+// order is left alone and the webhook will finish it.
+func (h *CheckoutHandler) closeOwnPendingOrders(r *http.Request, userID int64) {
+	rows, err := h.DB.Query(r.Context(),
+		`SELECT id, COALESCE(stripe_session_id, '') FROM orders WHERE user_id = $1 AND status = 'pending'`, userID)
+	if err != nil {
+		log.Printf("checkout: list pending orders: %v", err)
+		return
+	}
+	type pending struct {
+		id        int64
+		sessionID string
+	}
+	orders, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (pending, error) {
+		var p pending
+		return p, row.Scan(&p.id, &p.sessionID)
+	})
+	if err != nil {
+		log.Printf("checkout: read pending orders: %v", err)
+		return
+	}
+
+	for _, o := range orders {
+		// No session id = Stripe never created a page for it, nothing can be paid.
+		if o.sessionID != "" {
+			if err := h.Payments.ExpireSession(r.Context(), o.sessionID); err != nil {
+				log.Printf("checkout: keep pending order %d, stripe expire failed: %v", o.id, err)
+				continue
+			}
+		}
+		if err := cancelOrder(r.Context(), h.DB, o.id); err != nil {
+			log.Printf("checkout: cancel old pending order %d: %v", o.id, err)
+		}
+	}
 }
 
 // Cancel handles POST /api/checkout/cancel {"session_id": "cs_..."} (login

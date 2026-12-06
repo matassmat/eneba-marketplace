@@ -13,7 +13,9 @@ import type {
 } from './types.ts'
 
 // Set VITE_API_URL in .env.local to point somewhere else (e.g. a deployed API).
-const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8080'
+// Trailing slashes are removed: "https://x.onrender.com/" + "/api/..." would
+// give "//api/...", which the server answers with an extra redirect.
+const API_URL = (import.meta.env.VITE_API_URL ?? 'http://localhost:8080').replace(/\/+$/, '')
 
 // An Error that also remembers the HTTP status (e.g. 401, 409) and the full
 // JSON body (e.g. the "problems" list of a 409 from checkout).

@@ -5,10 +5,12 @@ import { fetchWishlist, removeFromWishlist } from '../../api/client.ts'
 import { useApi } from '../../api/useApi.ts'
 import { useAuth } from '../../auth/AuthContext.tsx'
 import ProductCard from '../../components/ProductCard/ProductCard.tsx'
+import { usePageTitle } from '../../utils/usePageTitle.ts'
 import styles from './WishlistPage.module.css'
 
 export default function WishlistPage() {
   const { token } = useAuth()
+  usePageTitle('My wishlist')
   // useCallback keeps the same function between renders, so useApi only
   // reloads when the token changes (not on every render).
   const fetcher = useCallback((signal: AbortSignal) => fetchWishlist(token ?? '', signal), [token])

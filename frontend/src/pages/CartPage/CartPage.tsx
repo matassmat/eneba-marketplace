@@ -10,6 +10,7 @@ import { clearPendingCheckout, loadPendingCheckout, savePendingCheckout } from '
 import ProductImage from '../../components/ProductImage/ProductImage.tsx'
 import { formatPrice } from '../../utils/format.ts'
 import { loginUrl } from '../../utils/redirect.ts'
+import { usePageTitle } from '../../utils/usePageTitle.ts'
 import styles from './CartPage.module.css'
 
 export default function CartPage() {
@@ -17,10 +18,12 @@ export default function CartPage() {
   const { user, token } = useAuth()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
+  usePageTitle('Cart')
 
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [changes, setChanges] = useState<string[]>([]) // what we fixed after a 409
+  const [cancelConfirmed, setCancelConfirmed] = useState(false) // backend really cancelled a payment
 
   // Stripe's "back" link brings the buyer here as /cart?cancelled=<session id>.
   // Tell the backend, so it closes that payment page and gives the keys back.
@@ -28,9 +31,15 @@ export default function CartPage() {
   useEffect(() => {
     if (!cancelledSession || !token) return
     if (loadPendingCheckout()?.sessionId === cancelledSession) clearPendingCheckout()
-    cancelCheckout(token, cancelledSession).catch(() => {
-      // Not critical: if this fails, the keys come back when the session expires.
-    })
+    cancelCheckout(token, cancelledSession)
+      .then((res) => {
+        // Only say "cancelled" when the backend actually cancelled a pending
+        // payment of THIS user (not for a made-up or already finished link).
+        if (res.cancelled) setCancelConfirmed(true)
+      })
+      .catch(() => {
+        // Not critical: if this fails, the keys come back when the session expires.
+      })
   }, [cancelledSession, token])
 
   async function handleCheckout() {
@@ -77,16 +86,30 @@ export default function CartPage() {
     }
   }
 
-  const cancelledNotice = cancelledSession && (
+  const cancelledNotice = cancelConfirmed && (
     <p className={styles.cancelled} role="status">
-      Payment cancelled. Nothing was charged, and your items are still in the cart.
+      Payment cancelled. Nothing was charged{items.length > 0 ? ', and your items are still in the cart' : ''}.
     </p>
+  )
+
+  // After a 409 the cart may have become empty: still explain what happened.
+  const changesNotice = changes.length > 0 && (
+    <div className={styles.notice} role="alert">
+      <strong>Your cart was updated:</strong>
+      <ul>
+        {changes.map((m) => (
+          <li key={m}>{m}</li>
+        ))}
+      </ul>
+      {items.length > 0 ? 'Please check it and try again.' : 'Nothing is left to buy right now.'}
+    </div>
   )
 
   if (items.length === 0) {
     return (
       <div className={`container ${styles.empty}`}>
         {cancelledNotice}
+        {changesNotice}
         <h1>Your cart is empty</h1>
         <p>Find something you like in the store.</p>
         <Link to="/store" className="btn-primary">
@@ -154,17 +177,7 @@ export default function CartPage() {
           </div>
           <p className={styles.note}>Prices and stock are confirmed at checkout.</p>
 
-          {changes.length > 0 && (
-            <div className={styles.notice} role="alert">
-              <strong>Your cart was updated:</strong>
-              <ul>
-                {changes.map((m) => (
-                  <li key={m}>{m}</li>
-                ))}
-              </ul>
-              Please check it and try again.
-            </div>
-          )}
+          {changesNotice}
           {error && (
             <p className={styles.error} role="alert">
               {error}

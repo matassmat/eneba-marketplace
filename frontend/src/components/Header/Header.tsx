@@ -113,7 +113,7 @@ export default function Header() {
               {link.label}
             </Link>
           ))}
-          <Link to="/store?sort=price_asc" className={styles.promo}>
+          <Link to="/store?sort=discount" className={styles.promo}>
             Best deals
           </Link>
         </div>

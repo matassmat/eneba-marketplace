@@ -343,3 +343,22 @@ Wrote a self-contained review prompt (in the chat reply): project context and st
 
 Checked the findings against the code. Agreed bugs + causes: #1 retry checkout empties the cart (the user's own pending order holds the keys → 409 → items removed; empty view hides the message) → close the user's own older pending payments before reserving (also fixes stock hoarding); #2 success page calls `clear()` → remove only purchased offers; #3 `//api` = trailing slash in VITE_API_URL → strip in client.ts too; #4 tablet header breakpoint; #6 two tabs → `storage` event; #7/#14 overflow / null byte / ILIKE wildcards → 400 + escaping; #8–#12 wrong texts/links/banner; #13 scroll to top; #15 cosmetics. Search (#5) needs an alias column for "GTA" plus platform/region and threshold tuning. Agreed on tests, README, timeouts/graceful shutdown, error boundary. Partly disagreed: cleanup loop only runs while Render is awake (would lower to 5 min), re-seed token issue is dev-only, "Buy now" adds a second checkout path (skip), pushed git history won't be rewritten.
 Proposed batches: A bug fixes, B search, C interview readiness (tests, README...), D optional UX/design. Recommended order A → C → B → D. Waiting for my choice.
+
+### My answer
+
+> Go with your recommendation (A → C → B). Yes to the alias column. After each batch run your tests, push, and tell me in plain words what changed. In C the README must include a "Known issues / next steps" list. From D only: "added to cart" toast, copy button for keys, and the "waking up the server…" message.
+
+### Batch A — bug fixes (done)
+
+- **#1 retry checkout emptied the cart:** `POST /api/checkout` first closes the user's own older pending payments (Stripe page expired first, keys released only if that worked; paid orders are never touched). One user = at most one open checkout (also fixes stock hoarding). The empty-cart view now shows the "Your cart was updated" message.
+- **#2 old success page wiped the cart:** order items now include `offer_id`; the success page removes only the bought offers.
+- **#3 `//api` redirects:** `client.ts` strips trailing slashes from `VITE_API_URL` (also remove it in Vercel).
+- **#4 tablet header overflow:** header breakpoint 860 → 1040px.
+- **#6 two tabs lost items:** cart listens to the browser `storage` event.
+- **#7 500 errors:** limits with clear 400s (price ≤ 100,000,000 cents, page ≤ 10,000, search ≤ 100 chars) + middleware rejecting NUL bytes (`%00`).
+- **#14 wildcards:** `%`, `_`, `\` escaped for ILIKE (`ESCAPE '\'`); platform/region filters use exact case-insensitive match.
+- **#8/#9/#10 texts:** cancelled orders say "Not charged"; cancel notice only when the backend really cancelled; "Still confirming your payment" instead of "Payment received".
+- **#11** "Best deals" → `sort=discount`. **#12** banner text without a percentage (seed + `migrations/003_fix_banner_text.sql`).
+- **#13 scroll:** new `ScrollManager` (new page → top; Back/Forward → restore after content loads).
+- **#15:** page title per page (`usePageTitle`), footer shows Log in/Register only when logged out, "This page doesn't exist" for too-high page numbers, friendlier "Product not found".
+- **Tested:** API (all bad inputs → 400, wildcards literal, typo search still works, retry-checkout cancels own pending order while others still can't buy, paid order untouched, `offer_id` present) and browser with `VITE_API_URL` ending in `/` (0 `//api` requests; all 15 fixes checked; no overflow 861–1100px; no JS errors). Fixed during testing: the empty-cart warning box used the green "cancelled" style.

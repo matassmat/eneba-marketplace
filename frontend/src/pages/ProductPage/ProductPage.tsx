@@ -9,6 +9,7 @@ import type { Offer, ProductDetail } from '../../api/types.ts'
 import { useCart } from '../../cart/CartContext.tsx'
 import ProductImage from '../../components/ProductImage/ProductImage.tsx'
 import { discountPercent, formatPrice, typeLabel } from '../../utils/format.ts'
+import { usePageTitle } from '../../utils/usePageTitle.ts'
 import styles from './ProductPage.module.css'
 
 export default function ProductPage() {
@@ -33,12 +34,17 @@ export default function ProductPage() {
   const current = result?.slug === slug ? result : null
   const product = current?.product
   const error = current?.error
+  usePageTitle(product?.name ?? (error ? 'Product not found' : 'Loading…'))
 
   if (error) {
     return (
       <div className={`container ${styles.status}`}>
         <h1>{error === 'product not found' ? 'Product not found' : 'Something went wrong'}</h1>
-        <p>{error}</p>
+        <p>
+          {error === 'product not found'
+            ? 'This product may have been removed, or the link is wrong.'
+            : `We couldn't load this product (${error}).`}
+        </p>
         <Link to="/store" className="btn-primary">
           Back to store
         </Link>

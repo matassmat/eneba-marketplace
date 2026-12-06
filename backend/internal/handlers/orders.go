@@ -27,6 +27,7 @@ type Order struct {
 // OrderItem is one bought key. KeyCode is only filled for PAID orders.
 type OrderItem struct {
 	ID          int64   `json:"id"`
+	OfferID     int64   `json:"offer_id"` // lets the frontend remove exactly this offer from the cart
 	ProductSlug string  `json:"product_slug"`
 	ProductName string  `json:"product_name"`
 	ImageURL    string  `json:"image_url"`
@@ -83,7 +84,7 @@ func (h *OrderHandler) BySession(w http.ResponseWriter, r *http.Request) {
 func (h *OrderHandler) load(ctx context.Context, userID int64, sessionID string) ([]Order, error) {
 	rows, err := h.DB.Query(ctx, `
 		SELECT o.id, o.status, o.total_cents, o.created_at,
-		       oi.id, p.slug, p.name, p.image_url, s.name, oi.price_cents,
+		       oi.id, oi.offer_id, p.slug, p.name, p.image_url, s.name, oi.price_cents,
 		       CASE WHEN o.status = 'paid' THEN k.code END AS key_code
 		FROM orders o
 		JOIN order_items oi ON oi.order_id = o.id
@@ -103,7 +104,7 @@ func (h *OrderHandler) load(ctx context.Context, userID int64, sessionID string)
 		var o Order
 		var it OrderItem
 		if err := rows.Scan(&o.ID, &o.Status, &o.TotalCents, &o.CreatedAt,
-			&it.ID, &it.ProductSlug, &it.ProductName, &it.ImageURL, &it.SellerName, &it.PriceCents,
+			&it.ID, &it.OfferID, &it.ProductSlug, &it.ProductName, &it.ImageURL, &it.SellerName, &it.PriceCents,
 			&it.KeyCode); err != nil {
 			return nil, err
 		}

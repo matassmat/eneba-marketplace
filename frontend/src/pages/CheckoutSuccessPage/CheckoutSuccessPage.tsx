@@ -12,6 +12,7 @@ import { useAuth } from '../../auth/AuthContext.tsx'
 import { useCart } from '../../cart/CartContext.tsx'
 import { clearPendingCheckout } from '../../cart/pendingCheckout.ts'
 import OrderCard from '../../components/OrderCard/OrderCard.tsx'
+import { usePageTitle } from '../../utils/usePageTitle.ts'
 import styles from './CheckoutSuccessPage.module.css'
 
 const POLL_EVERY_MS = 2000
@@ -25,10 +26,11 @@ interface PollState {
 
 export default function CheckoutSuccessPage() {
   const { token } = useAuth()
-  const { clear } = useCart()
+  const { removeItem } = useCart()
   const [searchParams] = useSearchParams()
   const sessionId = searchParams.get('session_id')
   const [state, setState] = useState<PollState>({ tries: 0 })
+  usePageTitle('Order confirmation')
 
   useEffect(() => {
     if (!sessionId || !token) return
@@ -41,9 +43,10 @@ export default function CheckoutSuccessPage() {
       try {
         const order = await fetchOrderBySession(token!, sessionId!)
         if (stopped) return
-        // Stripe only sends buyers here after a successful payment, so the
-        // cart can be emptied (not for a cancelled order: nothing was bought).
-        if (order.status !== 'cancelled') clear()
+        // Stripe only sends buyers here after a successful payment: remove
+        // exactly the bought offers from the cart. Other items (maybe added
+        // later, e.g. when an old success link is opened again) stay.
+        if (order.status !== 'cancelled') order.items.forEach((item) => removeItem(item.offer_id))
         if (order.status !== 'pending') clearPendingCheckout() // finished: forget the note
         setState({ order, tries })
         if (order.status === 'pending' && tries < MAX_TRIES) timer = setTimeout(check, POLL_EVERY_MS)
@@ -63,7 +66,7 @@ export default function CheckoutSuccessPage() {
       stopped = true
       clearTimeout(timer)
     }
-  }, [sessionId, token, clear])
+  }, [sessionId, token, removeItem])
 
   const { order, tries, error } = state
   const gaveUp = order?.status === 'pending' && tries >= MAX_TRIES
@@ -86,8 +89,8 @@ export default function CheckoutSuccessPage() {
   } else if (gaveUp) {
     content = (
       <Message
-        title="Payment received"
-        text="Confirmation is taking longer than usual. Your keys will appear in My orders as soon as the payment is confirmed."
+        title="Still confirming your payment"
+        text="This is taking longer than usual. If you paid, your keys will appear in My orders as soon as the payment provider confirms it."
       />
     )
   } else if (order.status === 'cancelled') {

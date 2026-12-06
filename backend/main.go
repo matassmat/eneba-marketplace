@@ -107,7 +107,7 @@ func main() {
 	mux.HandleFunc("POST /api/stripe/webhook", checkout.Webhook)
 
 	// Every request goes through CORS first, then to the mux.
-	handler := middleware.CORS(cfg.CORSOrigin, mux)
+	handler := middleware.CORS(cfg.CORSOrigin, middleware.RejectNullBytes(mux))
 
 	addr := ":" + cfg.Port
 	log.Printf("API listening on http://localhost%s", addr)

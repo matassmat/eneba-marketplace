@@ -194,7 +194,7 @@ WHERE random() < 0.35;
 -- tiles use portrait covers. The last banner is inactive: the API must hide it.
 -- link_url = a frontend route (/product/<slug>).
 INSERT INTO banners (title, subtitle, image_url, link_url, position, active) VALUES
-('Elden Ring', 'Rise, Tarnished. Now up to 40% off',
+('Elden Ring', 'Rise, Tarnished. Keys from trusted sellers',
  'https://cdn.akamai.steamstatic.com/steam/apps/1245620/library_hero.jpg', '/product/elden-ring-steam-key-global', 1, true),
 ('Baldur''s Gate 3', 'Game of the Year at the best price',
  'https://cdn.akamai.steamstatic.com/steam/apps/1086940/library_600x900.jpg', '/product/baldurs-gate-3-steam-key-global', 2, true),

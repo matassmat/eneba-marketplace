@@ -5,10 +5,12 @@ import { fetchOrders } from '../../api/client.ts'
 import { useApi } from '../../api/useApi.ts'
 import { useAuth } from '../../auth/AuthContext.tsx'
 import OrderCard from '../../components/OrderCard/OrderCard.tsx'
+import { usePageTitle } from '../../utils/usePageTitle.ts'
 import styles from './OrdersPage.module.css'
 
 export default function OrdersPage() {
   const { token } = useAuth()
+  usePageTitle('My orders')
   const fetcher = useCallback((signal: AbortSignal) => fetchOrders(token ?? '', signal), [token])
   const { data, error, loading, retry } = useApi(fetcher)
 
