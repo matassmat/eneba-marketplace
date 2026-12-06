@@ -296,3 +296,11 @@ Me: **30 minutes**; a separate **`FRONTEND_URL`** (CORS_ORIGIN may become a list
   - API: no keys → site up, checkout 503; fake price in body ignored (total from DB); pending order hides keys; too many → 409 and nothing reserved; validation 400s; no token 401; forged/wrong-secret webhooks 400; paid event with an OLDER API version accepted → paid + keys sold; repeated event no change; other user can't see/cancel; cancel releases and the same key can be bought again; expired webhook; payment for cancelled order → `REFUND NEEDED`; unpaid completion stays pending; cleanup releases 36-min-old, keeps 29-min-old; Stripe down → 502 + released; 5 races for the last key → exactly one winner each time.
   - Browser: logged-out checkout → login → back; redirect to payment page (keys 5 → 3); success page "Confirming…" until the webhook arrives, then keys, cart emptied; same keys in My orders; cancel notice + order cancelled; 409 fixes the cart (and "+" is capped at the real stock after a fix found in the screenshot); no JS errors.
 - README: "Payments (Stripe test mode)" section (flow, env vars, dashboard webhook, local CLI).
+
+### Follow-up (me)
+
+> `stripe listen` says: must specify events to forward using --events, --all-snapshot, or --all-thin
+
+### AI answer
+
+Newer Stripe CLI versions require the event list. Use `stripe listen --events checkout.session.completed,checkout.session.expired,checkout.session.async_payment_succeeded,checkout.session.async_payment_failed --forward-to localhost:8080/api/stripe/webhook` (the four events our webhook handles). "Snapshot" events are the classic full events our code reads; "thin" events are a newer minimal format we don't use. README updated.

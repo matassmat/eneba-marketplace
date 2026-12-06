@@ -57,5 +57,11 @@ the site still works; only checkout answers "Payments are not configured".
 
 ```bash
 stripe login
-stripe listen --forward-to localhost:8080/api/stripe/webhook
 ```
+
+```bash
+stripe listen --events checkout.session.completed,checkout.session.expired,checkout.session.async_payment_succeeded,checkout.session.async_payment_failed --forward-to localhost:8080/api/stripe/webhook
+```
+
+Newer CLI versions require `--events` (the four events the webhook handles). It
+prints a `whsec_...` secret: put it in `backend/.env` as `STRIPE_WEBHOOK_SECRET`.
