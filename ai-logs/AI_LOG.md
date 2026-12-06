@@ -385,3 +385,15 @@ Proposed batches: A bug fixes, B search, C interview readiness (tests, README...
 - **"Waking up the server…":** the API client counts requests slower than 4 s and notifies `ServerWakeNotice`, a bar at the bottom explaining the free server is waking up; it disappears when the answers arrive.
 - **Tested in the browser:** no notice at normal speed; toast text, auto-hide and "View cart"; clipboard content equals the key; with the API delayed 7 s the notice appeared after 4.4 s and disappeared at 7.2 s when products arrived; phone width without overflow; no JS errors. (My first timing was wrong because the test also slowed Vite's `/src/api/` files; re-measured with only the API delayed.)
 - README updated (next steps, cold-start note).
+
+---
+
+## Session 9 — 2026-12-06: Where the transcript lives
+
+### Prompt (me)
+
+> Where did you save the transcript file? Make sure it's in ai-logs/ in the repo and pushed to main.
+
+### AI answer
+
+It was `AI_LOG.md` in the repo root (as asked in session 1). Moved it with `git mv` to `ai-logs/AI_LOG.md` (history kept) and updated the link in `README.md`. From now on, new sessions are appended to `ai-logs/AI_LOG.md`.

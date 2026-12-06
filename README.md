@@ -14,7 +14,7 @@ Many sellers offer the same product; buyers compare offers, pay with Stripe
 > can take 30–60 seconds (the site then shows "Waking up the server…").
 
 The full conversation with the AI assistant used during development is in
-[`AI_LOG.md`](AI_LOG.md).
+[`ai-logs/AI_LOG.md`](ai-logs/AI_LOG.md).
 
 ## Features
 
