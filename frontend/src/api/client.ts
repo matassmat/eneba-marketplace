@@ -43,6 +43,26 @@ export function setUnauthorizedHandler(handler: (() => void) | null) {
   onUnauthorized = handler
 }
 
+// ---------- "Is the server slow right now?" ----------
+// The free API server sleeps when unused and needs up to a minute to wake up.
+// If any request takes longer than SLOW_AFTER_MS, we tell listeners (the
+// ServerWakeNotice component), which shows "Waking up the server…".
+const SLOW_AFTER_MS = 4000
+let slowRequests = 0
+const slowListeners = new Set<(slow: boolean) => void>()
+
+export function onServerSlowChange(listener: (slow: boolean) => void): () => void {
+  slowListeners.add(listener)
+  return () => {
+    slowListeners.delete(listener)
+  }
+}
+
+function changeSlowCount(delta: number) {
+  slowRequests += delta
+  slowListeners.forEach((listener) => listener(slowRequests > 0))
+}
+
 // request sends one API call and returns the parsed JSON, or throws an ApiError
 // with the backend's {"error": "..."} message.
 async function request<T>(path: string, { signal, method = 'GET', body, token }: RequestOptions = {}): Promise<T> {
@@ -50,18 +70,30 @@ async function request<T>(path: string, { signal, method = 'GET', body, token }:
   if (body !== undefined) headers['Content-Type'] = 'application/json'
   if (token) headers['Authorization'] = `Bearer ${token}`
 
-  const res = await fetch(API_URL + path, {
-    method,
-    headers,
-    body: body === undefined ? undefined : JSON.stringify(body),
-    signal,
-  })
-  if (!res.ok) {
-    const data = await res.json().catch(() => null)
-    if (res.status === 401 && token) onUnauthorized?.()
-    throw new ApiError(data?.error ?? `Request failed (${res.status})`, res.status, data)
+  let markedSlow = false
+  const slowTimer = setTimeout(() => {
+    markedSlow = true
+    changeSlowCount(+1)
+  }, SLOW_AFTER_MS)
+
+  try {
+    const res = await fetch(API_URL + path, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal,
+    })
+    if (!res.ok) {
+      const data = await res.json().catch(() => null)
+      if (res.status === 401 && token) onUnauthorized?.()
+      throw new ApiError(data?.error ?? `Request failed (${res.status})`, res.status, data)
+    }
+    return (await res.json()) as T
+  } finally {
+    // Runs on success, error and cancel: this request is no longer slow.
+    clearTimeout(slowTimer)
+    if (markedSlow) changeSlowCount(-1)
   }
-  return res.json() as Promise<T>
 }
 
 // Short form for the public GET calls below.

@@ -1,0 +1,69 @@
+/* Bottom right on desktop, full width at the bottom on phones. */
+.region {
+  position: fixed;
+  right: var(--space-5);
+  bottom: var(--space-5);
+  z-index: 60;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  max-width: 420px;
+  padding: var(--space-3) var(--space-4);
+  border-left: 3px solid var(--color-region);
+  background: var(--color-card);
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.4);
+  animation: slide-in 0.2s ease-out;
+}
+
+@keyframes slide-in {
+  from {
+    transform: translateY(12px);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    animation: none;
+  }
+}
+
+.check {
+  color: var(--color-region);
+}
+
+.message {
+  flex: 1;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+.action {
+  color: var(--color-accent); /* text links are yellow */
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-black);
+  white-space: nowrap;
+}
+
+.close {
+  padding: 0 var(--space-1);
+  border: none;
+  background: none;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-lg);
+  line-height: 1;
+}
+
+@media (max-width: 640px) {
+  .region {
+    left: var(--space-3);
+    right: var(--space-3);
+    bottom: var(--space-3);
+  }
+  .toast {
+    max-width: none;
+  }
+}

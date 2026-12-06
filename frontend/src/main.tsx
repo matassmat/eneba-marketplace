@@ -12,6 +12,7 @@ import App from './App.tsx'
 import { CartProvider } from './cart/CartContext.tsx'
 import { AuthProvider } from './auth/AuthContext.tsx'
 import ErrorBoundary from './components/ErrorBoundary.tsx'
+import { ToastProvider } from './components/Toast/ToastContext.tsx'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -19,7 +20,9 @@ createRoot(document.getElementById('root')!).render(
       <BrowserRouter>
         <AuthProvider>
           <CartProvider>
-            <App />
+            <ToastProvider>
+              <App />
+            </ToastProvider>
           </CartProvider>
         </AuthProvider>
       </BrowserRouter>

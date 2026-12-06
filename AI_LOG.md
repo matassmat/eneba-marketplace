@@ -377,3 +377,11 @@ Proposed batches: A bug fixes, B search, C interview readiness (tests, README...
 - **`migrations/004_search_aliases.sql`:** new `search_aliases` column (e.g. "GTA, GTA V, GTA 5", "RDR2", "BG3", "PSN card", "Harry Potter") filled for the demo products (same values in `seed.sql`); a generated `search_text` column (name + aliases + platform + region, kept up to date by Postgres) with a trigram GIN index (replaces the name-only index).
 - **Threshold chosen by measuring** `word_similarity` for ~30 queries: 0.45 instead of pg_trgm's default 0.6 finds "hogwrts" (0.55) and "sekro" (0.50) but not noise ("fifa" → "GTA Five" 0.40, "game" 0.40). Aliases take "gta", "rdr2", "bg3", "psn", "harry potter" from ~0.25 to 1.00. Honest limitation: swapped letters ("wicther", 0.40) still aren't found; documented in Known issues with a next step (edit distance via `fuzzystrmatch`).
 - **Tested:** new Go test `TestSearchFindsAliasesTyposAndPlatforms` (GTA, "gta 5", rdr2, hogwrts, witchr, harry potter; "steam" ≥ all Steam products; zelda/minecraft/fifa → 0) plus API and header-search browser checks; all Go tests pass. README updated.
+
+### Batch D — selected UX items (done)
+
+- **"Added to cart" toast:** new `ToastProvider` / `useToast` (one toast at a time, 4 s, close button, `aria-live` for screen readers); "Add to cart" shows "<product> (<seller>) added to cart · View cart".
+- **Copy button for keys:** `CopyButton` next to every key (success page and My orders) using the Clipboard API; "Copied!" for 2 s, "Select & copy" if the browser blocks the clipboard.
+- **"Waking up the server…":** the API client counts requests slower than 4 s and notifies `ServerWakeNotice`, a bar at the bottom explaining the free server is waking up; it disappears when the answers arrive.
+- **Tested in the browser:** no notice at normal speed; toast text, auto-hide and "View cart"; clipboard content equals the key; with the API delayed 7 s the notice appeared after 4.4 s and disappeared at 7.2 s when products arrived; phone width without overflow; no JS errors. (My first timing was wrong because the test also slowed Vite's `/src/api/` files; re-measured with only the API delayed.)
+- README updated (next steps, cold-start note).

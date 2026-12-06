@@ -4,6 +4,7 @@
 import { Link } from 'react-router'
 import type { Order } from '../../api/types.ts'
 import { formatPrice } from '../../utils/format.ts'
+import CopyButton from '../CopyButton/CopyButton.tsx'
 import ProductImage from '../ProductImage/ProductImage.tsx'
 import styles from './OrderCard.module.css'
 
@@ -42,9 +43,12 @@ export default function OrderCard({ order }: { order: Order }) {
               </span>
             </div>
             {item.key_code ? (
-              <code className={styles.key} aria-label="Activation key">
-                {item.key_code}
-              </code>
+              <div className={styles.keyBox}>
+                <code className={styles.key} aria-label="Activation key">
+                  {item.key_code}
+                </code>
+                <CopyButton text={item.key_code} label={`key for ${item.product_name}`} />
+              </div>
             ) : (
               <span className={styles.noKey}>
                 {order.status === 'cancelled' ? 'Not charged' : 'Key appears after payment'}

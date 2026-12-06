@@ -7,6 +7,7 @@ import { useAuth } from '../../auth/AuthContext.tsx'
 import { loginUrl } from '../../utils/redirect.ts'
 import type { Offer, ProductDetail } from '../../api/types.ts'
 import { useCart } from '../../cart/CartContext.tsx'
+import { useToast } from '../../components/Toast/ToastContext.tsx'
 import ProductImage from '../../components/ProductImage/ProductImage.tsx'
 import { discountPercent, formatPrice, typeLabel } from '../../utils/format.ts'
 import { usePageTitle } from '../../utils/usePageTitle.ts'
@@ -289,11 +290,13 @@ function OfferRow({ offer, product }: { offer: Offer; product: ProductDetail }) 
 // Disabled when sold out or when the cart already holds all available keys.
 function AddToCartButton({ offer, product }: { offer: Offer; product: ProductDetail }) {
   const { items, addItem } = useCart()
+  const { showToast } = useToast()
   const inCart = items.find((i) => i.offerId === offer.id)?.quantity ?? 0
   const soldOut = offer.stock === 0
   const maxReached = inCart >= offer.stock
 
   function handleAdd() {
+    showToast(`${product.name} (${offer.seller_name}) added to cart`, { label: 'View cart', to: '/cart' })
     addItem({
       offerId: offer.id,
       productSlug: product.slug,

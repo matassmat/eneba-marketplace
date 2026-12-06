@@ -14,6 +14,7 @@ import CheckoutSuccessPage from './pages/CheckoutSuccessPage/CheckoutSuccessPage
 import RequireAuth from './components/RequireAuth.tsx'
 import PendingCheckoutSync from './components/PendingCheckoutSync.tsx'
 import ScrollManager from './components/ScrollManager.tsx'
+import ServerWakeNotice from './components/ServerWakeNotice/ServerWakeNotice.tsx'
 
 export default function App() {
   return (
@@ -37,6 +38,7 @@ export default function App() {
         </Routes>
       </main>
       <Footer />
+      <ServerWakeNotice />
     </>
   )
 }

@@ -11,7 +11,7 @@ Many sellers offer the same product; buyers compare offers, pay with Stripe
 - **Test card:** `4242 4242 4242 4242`, any future date, any CVC
 
 > The API runs on Render's free tier and sleeps when unused: the first request
-> can take 30–60 seconds.
+> can take 30–60 seconds (the site then shows "Waking up the server…").
 
 The full conversation with the AI assistant used during development is in
 [`AI_LOG.md`](AI_LOG.md).
@@ -24,7 +24,7 @@ The full conversation with the AI assistant used during development is in
 | **Homepage** | Hero banners, "Best sellers" and "Deals". Each block loads its **own endpoint** and has its own loading and error state, so one failing block doesn't break the page. |
 | **Search** | From the header on every page. Looks at name, aliases ("GTA 5", "RDR2", "PSN"), platform and region. Typo-tolerant (PostgreSQL `pg_trgm`), e.g. "witchr" finds The Witcher 3 and "hogwrts" finds Hogwarts Legacy. |
 | **Product page** | Details, a featured (cheapest) offer and all sellers' offers with rating and stock; sold-out offers greyed out; wishlist heart. |
-| **Checkout** | Cart → Stripe Checkout (test mode) → keys. Keys are reserved during payment and released if it's abandoned. Only Stripe's signed webhook marks an order paid. |
+| **Checkout** | Cart → Stripe Checkout (test mode) → keys (with a copy button). Keys are reserved during payment and released if it's abandoned. Only Stripe's signed webhook marks an order paid. |
 | **Accounts** | Register / log in (bcrypt + JWT, 7 days). Order history, wishlist and checkout need login; you're sent back to where you were after logging in. |
 | **Eneba styling** | Colors, Metropolis font, spacing and components follow eneba.com; responsive down to phone width. |
 
@@ -292,7 +292,6 @@ prints a `whsec_...` secret: put it in `backend/.env` as `STRIPE_WEBHOOK_SECRET`
   because applied migrations are never changed.
 
 **Next steps**
-- "Added to cart" confirmation, a copy button for keys, a "waking up the server" message.
 - Automatic refund for payments on cancelled orders; emailing keys after payment.
 - Admin tools to add products, offers and keys (today only through `seed.sql`).
 - Encrypt key codes at rest; a real shop would not store them as plain text.
