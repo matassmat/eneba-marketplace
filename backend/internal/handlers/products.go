@@ -228,26 +228,9 @@ func (h *ProductHandler) List(w http.ResponseWriter, r *http.Request) {
 	// LIMIT = how many rows, OFFSET = how many to skip. Page 3 of 20 skips 40.
 	sql += "\nLIMIT " + addArg(pageSize) + " OFFSET " + addArg((page-1)*pageSize)
 
-	rows, err := h.DB.Query(r.Context(), sql, args...)
+	products, err := queryProducts(r.Context(), h.DB, sql, args...) // shared helper (home.go)
 	if err != nil {
 		log.Printf("list products: %v", err)
-		writeError(w, http.StatusInternalServerError, "database error")
-		return
-	}
-	defer rows.Close()
-
-	products := []ProductSummary{} // not nil, so an empty result is [] in JSON, not null
-	for rows.Next() {
-		var p ProductSummary
-		if err := scanSummary(rows, &p); err != nil {
-			log.Printf("scan product: %v", err)
-			writeError(w, http.StatusInternalServerError, "database error")
-			return
-		}
-		products = append(products, p)
-	}
-	if err := rows.Err(); err != nil {
-		log.Printf("list products rows: %v", err)
 		writeError(w, http.StatusInternalServerError, "database error")
 		return
 	}

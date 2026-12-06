@@ -29,13 +29,28 @@ interface CartContextValue {
 const STORAGE_KEY = 'eneba-cart'
 const CartContext = createContext<CartContextValue | null>(null)
 
+// Is this saved object a usable cart item? (localStorage can be edited by
+// hand or hold data from an older version of the site.)
+function isCartItem(x: unknown): x is CartItem {
+  const i = x as CartItem
+  return (
+    typeof i === 'object' && i !== null &&
+    Number.isInteger(i.offerId) && i.offerId > 0 &&
+    Number.isInteger(i.quantity) && i.quantity > 0 &&
+    Number.isInteger(i.stock) && i.stock > 0 &&
+    Number.isInteger(i.priceCents) && i.priceCents >= 0 &&
+    typeof i.productSlug === 'string' && typeof i.productName === 'string' &&
+    typeof i.imageUrl === 'string' && typeof i.sellerName === 'string'
+  )
+}
+
 // Read the saved cart. localStorage can be unavailable or contain garbage,
-// so any problem just means "start with an empty cart".
+// so broken entries are dropped and any other problem means "empty cart".
 function loadCart(): CartItem[] {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
     const parsed = raw ? JSON.parse(raw) : []
-    return Array.isArray(parsed) ? parsed : []
+    return Array.isArray(parsed) ? parsed.filter(isCartItem) : []
   } catch {
     return []
   }

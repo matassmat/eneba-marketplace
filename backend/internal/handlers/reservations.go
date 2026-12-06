@@ -50,6 +50,14 @@ type reservedLine struct {
 	ImageURL    string
 }
 
+// reservation is what reserveOrder returns.
+type reservation struct {
+	OrderID    int64
+	TotalCents int64
+	Lines      []reservedLine
+	Problems   []stockProblem // filled only together with errNotEnoughStock
+}
+
 // errNotEnoughStock is returned with the list of problems; nothing was reserved.
 var errNotEnoughStock = errors.New("not enough stock")
 
@@ -57,10 +65,10 @@ var errNotEnoughStock = errors.New("not enough stock")
 // It ignores any price from the browser: prices are read from the offers table.
 // If ANY line lacks keys, the whole transaction is rolled back (nothing stays
 // reserved) and the problems are returned.
-func reserveOrder(ctx context.Context, db *pgxpool.Pool, userID int64, lines []cartLine) (int64, int64, []reservedLine, []stockProblem, error) {
+func reserveOrder(ctx context.Context, db *pgxpool.Pool, userID int64, lines []cartLine) (reservation, error) {
 	tx, err := db.Begin(ctx)
 	if err != nil {
-		return 0, 0, nil, nil, err
+		return reservation{}, err
 	}
 	defer tx.Rollback(ctx) // no-op after a successful Commit
 
@@ -88,7 +96,7 @@ func reserveOrder(ctx context.Context, db *pgxpool.Pool, userID int64, lines []c
 			continue
 		}
 		if err != nil {
-			return 0, 0, nil, nil, err
+			return reservation{}, err
 		}
 
 		// 2) Reserve keys. FOR UPDATE locks the chosen rows until the end of
@@ -108,11 +116,11 @@ func reserveOrder(ctx context.Context, db *pgxpool.Pool, userID int64, lines []c
 			WHERE keys.id = picked.id
 			RETURNING keys.id`, line.OfferID, line.Quantity)
 		if err != nil {
-			return 0, 0, nil, nil, err
+			return reservation{}, err
 		}
 		ids, err := pgx.CollectRows(rows, pgx.RowTo[int64])
 		if err != nil {
-			return 0, 0, nil, nil, err
+			return reservation{}, err
 		}
 		if int64(len(ids)) < line.Quantity {
 			problems = append(problems, stockProblem{OfferID: line.OfferID, Available: int64(len(ids))})
@@ -130,7 +138,7 @@ func reserveOrder(ctx context.Context, db *pgxpool.Pool, userID int64, lines []c
 	}
 
 	if len(problems) > 0 {
-		return 0, 0, nil, problems, errNotEnoughStock // deferred Rollback undoes the reservations
+		return reservation{Problems: problems}, errNotEnoughStock // deferred Rollback undoes the reservations
 	}
 
 	// 3) The order (pending until Stripe confirms) and one item per key.
@@ -139,7 +147,7 @@ func reserveOrder(ctx context.Context, db *pgxpool.Pool, userID int64, lines []c
 	if err := tx.QueryRow(ctx,
 		`INSERT INTO orders (user_id, total_cents, status) VALUES ($1, $2, 'pending') RETURNING id`,
 		userID, total).Scan(&orderID); err != nil {
-		return 0, 0, nil, nil, err
+		return reservation{}, err
 	}
 	// unnest turns the three arrays into rows: (key, offer, price), (key, offer, price), ...
 	if _, err := tx.Exec(ctx, `
@@ -147,13 +155,13 @@ func reserveOrder(ctx context.Context, db *pgxpool.Pool, userID int64, lines []c
 		SELECT $1, offer_id, price_cents, key_id
 		FROM unnest($2::bigint[], $3::bigint[], $4::bigint[]) AS t(key_id, offer_id, price_cents)`,
 		orderID, keyIDs, keyOffer, keyPrice); err != nil {
-		return 0, 0, nil, nil, err
+		return reservation{}, err
 	}
 
 	if err := tx.Commit(ctx); err != nil {
-		return 0, 0, nil, nil, err
+		return reservation{}, err
 	}
-	return orderID, total, result, nil, nil
+	return reservation{OrderID: orderID, TotalCents: total, Lines: result}, nil
 }
 
 // markOrderPaid is called ONLY from the Stripe webhook: the order becomes paid

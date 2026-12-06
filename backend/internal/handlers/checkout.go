@@ -72,11 +72,11 @@ func (h *CheckoutHandler) Create(w http.ResponseWriter, r *http.Request) {
 	// This also means one user can hold at most one checkout's worth of keys.
 	h.closeOwnPendingOrders(r, userID)
 
-	orderID, _, reserved, problems, err := reserveOrder(r.Context(), h.DB, userID, lines)
+	res, err := reserveOrder(r.Context(), h.DB, userID, lines)
 	if errors.Is(err, errNotEnoughStock) {
 		writeJSON(w, http.StatusConflict, map[string]any{
 			"error":    "Some items are no longer available in the requested quantity",
-			"problems": problems,
+			"problems": res.Problems,
 		})
 		return
 	}
@@ -87,6 +87,7 @@ func (h *CheckoutHandler) Create(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// The keys are reserved now. Create the Stripe payment page for them.
+	orderID := res.OrderID
 	in := payments.SessionInput{
 		OrderID:    orderID,
 		Email:      email,
@@ -94,7 +95,7 @@ func (h *CheckoutHandler) Create(w http.ResponseWriter, r *http.Request) {
 		CancelURL:  h.FrontendURL + "/cart?cancelled={CHECKOUT_SESSION_ID}",
 		ExpiresAt:  time.Now().Add(ReservationTTL),
 	}
-	for _, l := range reserved {
+	for _, l := range res.Lines {
 		in.Lines = append(in.Lines, payments.Line{
 			Name:           l.ProductName + " (seller: " + l.SellerName + ")",
 			ImageURL:       l.ImageURL,

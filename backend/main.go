@@ -3,8 +3,12 @@ package main
 
 import (
 	"context"
+	"errors"
 	"log"
 	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
 	"time"
 
 	"github.com/matassmat/eneba-marketplace/backend/internal/config"
@@ -58,10 +62,12 @@ func main() {
 		log.Print("STRIPE_WEBHOOK_SECRET not set: payments can't be confirmed")
 	}
 
-	// Safety net: every minute, give back keys of payments that were abandoned
-	// and whose "expired" webhook never arrived.
+	// Safety net: every 5 minutes, give back keys of payments that were
+	// abandoned and whose "expired" webhook never arrived. (Checkout also runs
+	// this check itself, so a slower interval is fine and lets the database
+	// rest more.)
 	go func() {
-		for range time.Tick(time.Minute) {
+		for range time.Tick(5 * time.Minute) {
 			if n, err := handlers.ReleaseExpiredReservations(context.Background(), pool); err != nil {
 				log.Printf("release expired reservations: %v", err)
 			} else if n > 0 {
@@ -109,7 +115,34 @@ func main() {
 	// Every request goes through CORS first, then to the mux.
 	handler := middleware.CORS(cfg.CORSOrigin, middleware.RejectNullBytes(mux))
 
-	addr := ":" + cfg.Port
-	log.Printf("API listening on http://localhost%s", addr)
-	log.Fatal(http.ListenAndServe(addr, handler))
+	// Timeouts protect the server from clients that connect and then send or
+	// read very slowly (each open connection costs memory).
+	srv := &http.Server{
+		Addr:              ":" + cfg.Port,
+		Handler:           handler,
+		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       30 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       120 * time.Second,
+	}
+
+	// Graceful shutdown: on Ctrl+C or when Render stops the old version
+	// during a deploy (SIGTERM), stop accepting new requests but let the
+	// running ones (e.g. a checkout) finish, for at most 10 seconds.
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	go func() {
+		log.Printf("API listening on http://localhost%s", srv.Addr)
+		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			log.Fatalf("server: %v", err)
+		}
+	}()
+
+	<-ctx.Done() // wait for the stop signal
+	log.Print("shutting down...")
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := srv.Shutdown(shutdownCtx); err != nil {
+		log.Printf("shutdown: %v", err)
+	}
 }
