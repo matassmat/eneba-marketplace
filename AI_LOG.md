@@ -330,3 +330,16 @@ Newer Stripe CLI versions require the event list. Use `stripe listen --events ch
 ### What the AI did
 
 Wrote a self-contained review prompt (in the chat reply): project context and stack, the assignment's 7 required parts, URLs (placeholders to fill in), demo login and Stripe test cards, a test plan per feature (store, search, homepage, product page, auth, wishlist, cart/checkout incl. cancel/stock/webhook-only payment, order history, Eneba styling, mobile, accessibility, errors), safe-testing rules (test mode only, no load/DoS, no attacks on Stripe/Render/Neon), a list of intentional limitations not to report as bugs, and a required output format (verdict per requirement, bugs with reproduction steps and severity, design comparison with eneba.com, verified-vs-assumed, top 10 improvements).
+
+---
+
+## Session 8 — 2026-12-06: Independent review received
+
+### Prompt (me)
+
+> (Pasted the full review from another AI model of commit 7c2a74a: scores Store 8, Homepage 7.5, Search 6, Product 7.5, Checkout 6.5, Auth 8, Styling 8; 15 bugs, security table, design vs eneba.com, UX/a11y, code review, top 10 improvements.)
+
+### AI answer (no code changed yet)
+
+Checked the findings against the code. Agreed bugs + causes: #1 retry checkout empties the cart (the user's own pending order holds the keys → 409 → items removed; empty view hides the message) → close the user's own older pending payments before reserving (also fixes stock hoarding); #2 success page calls `clear()` → remove only purchased offers; #3 `//api` = trailing slash in VITE_API_URL → strip in client.ts too; #4 tablet header breakpoint; #6 two tabs → `storage` event; #7/#14 overflow / null byte / ILIKE wildcards → 400 + escaping; #8–#12 wrong texts/links/banner; #13 scroll to top; #15 cosmetics. Search (#5) needs an alias column for "GTA" plus platform/region and threshold tuning. Agreed on tests, README, timeouts/graceful shutdown, error boundary. Partly disagreed: cleanup loop only runs while Render is awake (would lower to 5 min), re-seed token issue is dev-only, "Buy now" adds a second checkout path (skip), pushed git history won't be rewritten.
+Proposed batches: A bug fixes, B search, C interview readiness (tests, README...), D optional UX/design. Recommended order A → C → B → D. Waiting for my choice.
