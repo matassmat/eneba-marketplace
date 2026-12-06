@@ -450,3 +450,40 @@ func TestProductListRejectsBadInputAndTreatsWildcardsLiterally(t *testing.T) {
 		}
 	}
 }
+
+func TestSearchFindsAliasesTyposAndPlatforms(t *testing.T) {
+	db := freshDB(t)
+	h := &ProductHandler{DB: db}
+	firstResult := func(search string) (string, int64) {
+		rec := call(t, h.List, 0, "GET", "/api/products?search="+search, nil)
+		var page ProductPage
+		json.NewDecoder(rec.Body).Decode(&page)
+		if len(page.Items) == 0 {
+			return "", 0
+		}
+		return page.Items[0].Name, page.Total
+	}
+	for search, want := range map[string]string{
+		"gta":            "Grand Theft Auto V", // alias
+		"gta%205":        "Grand Theft Auto V", // alias with a space
+		"rdr2":           "Red Dead Redemption 2",
+		"hogwrts":        "Hogwarts Legacy", // typo
+		"witchr":         "The Witcher 3: Wild Hunt",
+		"harry%20potter": "Hogwarts Legacy",
+	} {
+		if got, _ := firstResult(search); got != want {
+			t.Errorf("search %q: first result %q, want %q", search, got, want)
+		}
+	}
+	// Platform is searchable: "steam" finds the Steam games, not only gift cards.
+	steamProducts := queryInt(t, db, `SELECT COUNT(*) FROM products WHERE platform = 'Steam'`)
+	if _, total := firstResult("steam"); total < steamProducts {
+		t.Errorf(`search "steam": %d results, want at least %d`, total, steamProducts)
+	}
+	// Unrelated words must not match random products.
+	for _, search := range []string{"zelda", "minecraft", "fifa"} {
+		if got, total := firstResult(search); total != 0 {
+			t.Errorf("search %q: %d results (first %q), want 0", search, total, got)
+		}
+	}
+}

@@ -105,6 +105,15 @@ const (
 	maxSearchLength = 100
 )
 
+// searchThreshold: how similar (0..1) a search must be to count as a typo
+// match. Measured on the catalog: 0.45 finds "hogwrts" (0.55) and "sekro"
+// (0.50) but not noise like "fifa" -> "GTA Five" (0.40). pg_trgm's default
+// for the <% operator is 0.6, which missed those typos.
+// Note: an explicit function call (instead of the <% operator) can't use the
+// trigram index; with a small catalog the full scan costs nothing. For a big
+// catalog: SET LOCAL pg_trgm.word_similarity_threshold = 0.45 and use <%.
+const searchThreshold = "0.45"
+
 // escapeLike makes \, % and _ normal characters inside a LIKE/ILIKE pattern
 // (used together with ESCAPE '\' in the SQL).
 func escapeLike(s string) string {
@@ -150,10 +159,13 @@ func (h *ProductHandler) List(w http.ResponseWriter, r *http.Request) {
 		// In ILIKE, % and _ are wildcards ("%" alone would match everything).
 		// escapeLike turns them into normal characters for the "contains" match.
 		like := addArg(escapeLike(search))
-		// ILIKE   = simple "contains" match (case-insensitive).
-		// <%      = pg_trgm word similarity: matches even with typos ("witchr" -> "Witcher").
-		// Both can use the trigram GIN index on products.name.
-		where = append(where, fmt.Sprintf(`(p.name ILIKE '%%' || %s || '%%' ESCAPE '\' OR %s <%% p.name)`, like, n))
+		// Search looks at p.search_text = name + aliases ("GTA 5") + platform + region
+		// (a generated column, see migrations/004_search_aliases.sql).
+		// ILIKE           = simple "contains" match (case-insensitive).
+		// word_similarity = pg_trgm typo match ("witchr" -> "Witcher", "hogwrts" -> "Hogwarts").
+		where = append(where, fmt.Sprintf(
+			`(p.search_text ILIKE '%%' || %s || '%%' ESCAPE '\' OR word_similarity(%s, p.search_text) >= %s)`,
+			like, n, searchThreshold))
 	}
 	// Exact match, ignoring upper/lower case (not ILIKE, so "%" can't match everything).
 	if v := q.Get("platform"); v != "" {
@@ -221,7 +233,7 @@ func (h *ProductHandler) List(w http.ResponseWriter, r *http.Request) {
 		}
 		sql += "\nORDER BY " + orderBy
 	case search != "":
-		sql += "\nORDER BY word_similarity($1, p.name) DESC, p.name, p.id"
+		sql += "\nORDER BY word_similarity($1, p.search_text) DESC, p.name, p.id"
 	default:
 		sql += "\nORDER BY p.name, p.id"
 	}

@@ -22,7 +22,7 @@ The full conversation with the AI assistant used during development is in
 |---|---|
 | **Store** | All products with filters (platform, region, type, price), sorting (price, newest, best selling, biggest discount) and pagination. Filters live in the URL, so a filtered page can be shared, refreshed and navigated with Back. |
 | **Homepage** | Hero banners, "Best sellers" and "Deals". Each block loads its **own endpoint** and has its own loading and error state, so one failing block doesn't break the page. |
-| **Search** | From the header on every page. Typo-tolerant (PostgreSQL `pg_trgm`), e.g. "witchr" finds The Witcher 3. |
+| **Search** | From the header on every page. Looks at name, aliases ("GTA 5", "RDR2", "PSN"), platform and region. Typo-tolerant (PostgreSQL `pg_trgm`), e.g. "witchr" finds The Witcher 3 and "hogwrts" finds Hogwarts Legacy. |
 | **Product page** | Details, a featured (cheapest) offer and all sellers' offers with rating and stock; sold-out offers greyed out; wishlist heart. |
 | **Checkout** | Cart → Stripe Checkout (test mode) → keys. Keys are reserved during payment and released if it's abandoned. Only Stripe's signed webhook marks an order paid. |
 | **Accounts** | Register / log in (bcrypt + JWT, 7 days). Order history, wishlist and checkout need login; you're sent back to where you were after logging in. |
@@ -42,7 +42,8 @@ flowchart LR
 **Tech stack**
 - **Backend:** Go (standard library `net/http`), `pgx` for PostgreSQL,
   `golang.org/x/crypto/bcrypt`, `golang-jwt/jwt`, official `stripe-go`.
-- **Database:** PostgreSQL on Neon, with `pg_trgm` for typo-tolerant search.
+- **Database:** PostgreSQL on Neon, with `pg_trgm` for typo-tolerant search over a
+  generated `search_text` column (name + aliases + platform + region).
 - **Frontend:** React 19 + TypeScript + Vite, React Router, CSS Modules with
   design tokens (CSS variables) in one global file. No UI library.
 
@@ -174,7 +175,8 @@ The tests wipe it and refuse to run if it equals `DATABASE_URL`:
 TEST_DATABASE_URL="postgres://..." go test ./...
 ```
 
-The database tests cover: database prices instead of browser prices, two buyers
+The database tests cover: search (aliases, typos, platform; no random matches),
+database prices instead of browser prices, two buyers
 racing for the last key, "not enough stock" reserves nothing, only a correctly
 signed webhook marks an order paid (also when sent twice), keys hidden until
 paid, cancel releases keys for resale, other users can't see or cancel your
@@ -275,6 +277,10 @@ prints a `whsec_...` secret: put it in `backend/.env` as `STRIPE_WEBHOOK_SECRET`
 - **Re-seeding the database** restarts user ids, so an old login token can point to a
   different new user. Only relevant in development: log out (or change `JWT_SECRET`)
   after re-seeding.
+- **Search and swapped letters:** trigram matching handles missing or wrong letters
+  ("witchr", "hogwrts") but not two swapped letters ("wicther"); lowering the threshold
+  enough for that would also match unrelated words (measured: "fifa" → "GTA Five").
+  *Next step:* add an edit-distance check per word (PostgreSQL `fuzzystrmatch`).
 - **Filters** accept one value per group (e.g. one platform at a time) and show no counts.
 - **Two products with the same name** (e.g. Elden Ring GLOBAL and EUROPE) look alike on
   cards; the region tag is the only difference.
@@ -286,7 +292,6 @@ prints a `whsec_...` secret: put it in `backend/.env` as `STRIPE_WEBHOOK_SECRET`
   because applied migrations are never changed.
 
 **Next steps**
-- Search aliases (e.g. "GTA" → Grand Theft Auto V) and searching platform/region.
 - "Added to cart" confirmation, a copy button for keys, a "waking up the server" message.
 - Automatic refund for payments on cancelled orders; emailing keys after payment.
 - Admin tools to add products, offers and keys (today only through `seed.sql`).

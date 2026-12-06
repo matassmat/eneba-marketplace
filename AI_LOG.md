@@ -371,3 +371,9 @@ Proposed batches: A bug fixes, B search, C interview readiness (tests, README...
 - **Refactors:** `reserveOrder` returns a `reservation` struct instead of 5 values; product list reuses `queryProducts` (duplicate loop removed); stale MessagePage comment fixed.
 - **Frontend:** saved cart entries are validated (broken ones dropped); new `ErrorBoundary` shows "Something went wrong" with "Reload page" / "Clear cart and go home" instead of a blank page (tested with a forced crash and a corrupt cart).
 - **README rewritten:** what it is, live links (placeholders for me to fill), features, architecture diagram, stack, structure, key decisions, local setup, env vars, tests, API table, deployment, payments, and **Known issues / next steps**.
+
+### Batch B — search (done)
+
+- **`migrations/004_search_aliases.sql`:** new `search_aliases` column (e.g. "GTA, GTA V, GTA 5", "RDR2", "BG3", "PSN card", "Harry Potter") filled for the demo products (same values in `seed.sql`); a generated `search_text` column (name + aliases + platform + region, kept up to date by Postgres) with a trigram GIN index (replaces the name-only index).
+- **Threshold chosen by measuring** `word_similarity` for ~30 queries: 0.45 instead of pg_trgm's default 0.6 finds "hogwrts" (0.55) and "sekro" (0.50) but not noise ("fifa" → "GTA Five" 0.40, "game" 0.40). Aliases take "gta", "rdr2", "bg3", "psn", "harry potter" from ~0.25 to 1.00. Honest limitation: swapped letters ("wicther", 0.40) still aren't found; documented in Known issues with a next step (edit distance via `fuzzystrmatch`).
+- **Tested:** new Go test `TestSearchFindsAliasesTyposAndPlatforms` (GTA, "gta 5", rdr2, hogwrts, witchr, harry potter; "steam" ≥ all Steam products; zelda/minecraft/fifa → 0) plus API and header-search browser checks; all Go tests pass. README updated.
