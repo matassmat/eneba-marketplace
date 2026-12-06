@@ -318,3 +318,15 @@ Newer Stripe CLI versions require the event list. Use `stripe listen --events ch
 - **Fix frontend:** before redirecting to Stripe the cart saves a note `{sessionId, offerIds}` in localStorage (`cart/pendingCheckout.ts`). A new invisible `PendingCheckoutSync` component checks it on every load/login: paid → remove those offers from the cart; cancelled → forget; pending → keep checking. The cancel link and the success page also clear the note.
 - **Tested** (fake-Stripe copy + browser): key set but no FRONTEND_URL → checkout 503 with a clear log line; paid without visiting the success page → bought item removed on the next page load; items added during the payment stay; pending payment changes nothing; cancel keeps the cart; normal success page still works; no JS errors.
 - **To do on Render:** set `FRONTEND_URL` to the Vercel URL.
+
+---
+
+## Session 7 — 2026-12-06: Prompt for an independent review
+
+### Prompt (me)
+
+> Checkout works on Vercel now. Please prepare a prompt for a new chat, so that a new AI model could test the website and give reviews.
+
+### What the AI did
+
+Wrote a self-contained review prompt (in the chat reply): project context and stack, the assignment's 7 required parts, URLs (placeholders to fill in), demo login and Stripe test cards, a test plan per feature (store, search, homepage, product page, auth, wishlist, cart/checkout incl. cancel/stock/webhook-only payment, order history, Eneba styling, mobile, accessibility, errors), safe-testing rules (test mode only, no load/DoS, no attacks on Stripe/Render/Neon), a list of intentional limitations not to report as bugs, and a required output format (verdict per requirement, bugs with reproduction steps and severity, design comparison with eneba.com, verified-vs-assumed, top 10 improvements).
